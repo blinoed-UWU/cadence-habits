@@ -4,9 +4,9 @@ const config: CapacitorConfig = {
   appId: 'app.cadence.habits',
   appName: 'Cadence',
   webDir: 'dist',
-  backgroundColor: '#07090E',
+  backgroundColor: '#09090B',
   android: {
-    backgroundColor: '#07090E',
+    backgroundColor: '#09090B',
   },
 };
 

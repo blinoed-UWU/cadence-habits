@@ -12,183 +12,20 @@ import type {
   TimeOfDay,
   WeekdayIndex,
 } from '../types/habit';
-import { addDays, getWeekdayIndex, isValidISODate } from './dates';
+import { isValidISODate } from './dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from './theme';
 
-export const STORAGE_KEY = 'cadence.state.v1';
+export const STORAGE_KEY = 'cadence.state.v3';
 export const THEME_KEY = 'cadence.theme.v1';
 
 const VALID_COLORS = new Set<HabitColor>(Object.keys(HABIT_COLORS) as HabitColor[]);
 const VALID_ICONS = new Set<HabitIconName>(Object.keys(HABIT_ICON_COMPONENTS) as HabitIconName[]);
 const VALID_TIMES = new Set<TimeOfDay>(['morning', 'afternoon', 'evening', 'anytime']);
 
-function hashSeed(input: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) / 4294967295;
-}
-
-export function createSeedState(todayIso: string): AppState {
-  const createdAt = addDays(todayIso, -42);
-
-  const habits: Habit[] = [
-    {
-      id: 'habit-run',
-      name: 'Утренняя пробежка',
-      description: 'Лёгкий бег на 20–30 минут в комфортном пульсе',
-      kind: 'boolean',
-      target: 1,
-      unit: '',
-      color: 'emerald',
-      icon: 'SneakerMove',
-      timeOfDay: 'morning',
-      scheduleDays: [1, 2, 3, 4, 5, 6],
-      createdAt,
-      archived: false,
-    },
-    {
-      id: 'habit-water',
-      name: 'Вода',
-      description: 'Поддерживать водный баланс в течение дня',
-      kind: 'counter',
-      target: 8,
-      unit: 'стак.',
-      color: 'blue',
-      icon: 'Drop',
-      timeOfDay: 'anytime',
-      scheduleDays: [0, 1, 2, 3, 4, 5, 6],
-      createdAt,
-      archived: false,
-    },
-    {
-      id: 'habit-reading',
-      name: 'Чтение',
-      description: 'Нон-фикшн или художественная литература без телефона',
-      kind: 'counter',
-      target: 30,
-      unit: 'мин',
-      color: 'amber',
-      icon: 'BookOpen',
-      timeOfDay: 'evening',
-      scheduleDays: [0, 1, 2, 3, 4, 5, 6],
-      createdAt,
-      archived: false,
-    },
-    {
-      id: 'habit-mindful',
-      name: 'Осознанность',
-      description: '10 минут спокойного дыхания перед началом дел',
-      kind: 'boolean',
-      target: 1,
-      unit: '',
-      color: 'indigo',
-      icon: 'Brain',
-      timeOfDay: 'morning',
-      scheduleDays: [0, 1, 2, 3, 4, 5, 6],
-      createdAt,
-      archived: false,
-    },
-    {
-      id: 'habit-english',
-      name: 'Английский',
-      description: 'Короткая сессия чтения, подкаста или карточек слов',
-      kind: 'boolean',
-      target: 1,
-      unit: '',
-      color: 'teal',
-      icon: 'Translate',
-      timeOfDay: 'afternoon',
-      scheduleDays: [1, 2, 3, 4, 5],
-      createdAt,
-      archived: false,
-    },
-  ];
-
-  const completions: CompletionMap = {};
-  for (const habit of habits) {
-    completions[habit.id] = {};
-  }
-
-  const moods: MoodMap = {};
-
-  // Deterministic 35-day history so rings, streaks, mood correlation, and heatmaps look natural on first load.
-  for (let offset = 35; offset >= 1; offset -= 1) {
-    const iso = addDays(todayIso, -offset);
-    const weekday = getWeekdayIndex(iso);
-
-    let dayDone = 0;
-    let dayTotal = 0;
-
-    for (const habit of habits) {
-      if (!habit.scheduleDays.includes(weekday)) continue;
-      dayTotal += 1;
-
-      const r = hashSeed(`${habit.id}:${iso}`);
-      const rate = offset <= 6 ? 0.92 : habit.id === 'habit-english' ? 0.72 : 0.8;
-
-      if (habit.kind === 'boolean') {
-        if (r < rate) {
-          completions[habit.id][iso] = 1;
-          dayDone += 1;
-        }
-      } else if (r < rate) {
-        completions[habit.id][iso] = habit.target;
-        dayDone += 1;
-      } else if (r < rate + 0.14) {
-        completions[habit.id][iso] = Math.max(1, Math.floor(habit.target * (0.4 + (r - rate) * 3)));
-      }
-    }
-
-    // Correlate demo mood gently with completion rate for realistic insights.
-    if (offset <= 21 && dayTotal > 0) {
-      const ratio = dayDone / dayTotal;
-      const jitter = hashSeed(`mood:${iso}`);
-      if (ratio >= 0.85) {
-        moods[iso] = jitter > 0.45 ? 5 : 4;
-      } else if (ratio >= 0.6) {
-        moods[iso] = jitter > 0.4 ? 4 : 3;
-      } else {
-        moods[iso] = jitter > 0.55 ? 3 : 2;
-      }
-    }
-  }
-
-  // Partially completed today so the Activity Ring immediately shows live progress.
-  completions['habit-mindful'][todayIso] = 1;
-  completions['habit-water'][todayIso] = 5;
-  completions['habit-reading'][todayIso] = 15;
-  moods[todayIso] = 4;
-
-  // One historical freeze from 9 days ago so users see the shield indicator on the heatmap.
-  const freezes: FreezeMap = {
-    [addDays(todayIso, -9)]: true,
-  };
-
-  const notes: NotesMap = {
-    'habit-run': {
-      [addDays(todayIso, -1)]: 'Отличный темп утром, прохладно и тихо в парке.',
-    },
-    'habit-reading': {
-      [addDays(todayIso, -2)]: 'Дочитал главу про дизайн повседневных вещей.',
-    },
-  };
-
+export function createEmptyState(onboarded = false): AppState {
   return {
-    version: 2,
-    habits,
-    completions,
-    notes,
-    moods,
-    freezes,
-  };
-}
-
-export function createEmptyState(): AppState {
-  return {
-    version: 2,
+    version: 3,
+    onboarded,
     habits: [],
     completions: {},
     notes: {},
@@ -298,7 +135,8 @@ export function validateImportedState(raw: unknown): AppState | null {
   }
 
   return {
-    version: 2,
+    version: 3,
+    onboarded: Boolean(obj.onboarded) || habits.length > 0,
     habits,
     completions,
     notes,
@@ -307,28 +145,27 @@ export function validateImportedState(raw: unknown): AppState | null {
   };
 }
 
-export function loadState(todayIso: string): AppState {
+/** Starts clean at Day 0 with NO fake habits and NO fake history. */
+export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const seed = createSeedState(todayIso);
-      saveState(seed);
-      return seed;
+      return createEmptyState(false);
     }
     const parsed: unknown = JSON.parse(raw);
     const validated = validateImportedState(parsed);
     if (validated) return validated;
   } catch {
-    // Fall back to fresh seed if storage is corrupted or unavailable.
+    // Ignore corrupt storage and start cleanly.
   }
-  return createSeedState(todayIso);
+  return createEmptyState(false);
 }
 
 export function saveState(state: AppState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors gracefully.
+    // Ignore quota errors gracefully.
   }
 }
 

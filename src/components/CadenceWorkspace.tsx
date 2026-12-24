@@ -1,15 +1,13 @@
 import { useCallback, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import type { Habit, HabitDraft, ViewTab } from '../types/habit';
 import { addDays } from '../lib/dates';
-import { VIEW_TRANSITION_VARIANTS } from '../lib/motion';
+import { getDaySummary } from '../lib/analytics';
 import { playTap } from '../lib/sound';
 import { useHabitStore } from '../hooks/useHabitStore';
 import { useAppUpdater } from '../hooks/useAppUpdater';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { LiquidBackdrop } from './LiquidBackdrop';
-import { Header } from './Header';
-import { MobileBottomDock } from './MobileBottomDock';
+import { OnboardingView } from './OnboardingView';
+import { AppShell } from './AppShell';
 import { UpdateBanner } from './UpdateBanner';
 import { TodayView } from './TodayView';
 import { FocusView } from './FocusView';
@@ -20,24 +18,18 @@ import { HabitModal } from './HabitModal';
 import { Toast } from './Toast';
 
 interface CadenceWorkspaceProps {
-  embedded?: boolean;
   onBackToShowcase?: () => void;
-  layoutScope?: string;
 }
 
-export function CadenceWorkspace({
-  embedded = false,
-  onBackToShowcase,
-  layoutScope = 'app',
-}: CadenceWorkspaceProps) {
+export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
   const store = useHabitStore();
-  const updater = useAppUpdater(!embedded);
+  const updater = useAppUpdater(true);
   const [activeTab, setActiveTab] = useState<ViewTab>('today');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
-  const [focusHabitId, setFocusHabitId] = useState<string | null>(null);
 
+  const summary = getDaySummary(store.state.habits, store.state.completions, store.selectedDate);
   const detailHabit = detailHabitId
     ? (store.state.habits.find((h) => h.id === detailHabitId) ?? null)
     : null;
@@ -49,15 +41,6 @@ export function CadenceWorkspace({
       setActiveTab(tab);
     },
     [activeTab, store.soundEnabled]
-  );
-
-  const handleStartFocus = useCallback(
-    (habitId: string) => {
-      playTap(store.soundEnabled);
-      setFocusHabitId(habitId);
-      setActiveTab('focus');
-    },
-    [store.soundEnabled]
   );
 
   const openNewModal = useCallback(() => {
@@ -92,22 +75,18 @@ export function CadenceWorkspace({
   );
 
   const handleShiftDay = useCallback(
-    (delta: number) => {
-      store.setSelectedDate((prev) => addDays(prev, delta));
-    },
+    (delta: number) => store.setSelectedDate((prev) => addDays(prev, delta)),
     [store]
   );
 
-  const handleJumpToday = useCallback(() => {
-    store.setSelectedDate(store.todayIso);
-  }, [store]);
+  const handleJumpToday = useCallback(
+    () => store.setSelectedDate(store.todayIso),
+    [store]
+  );
 
   const handleEscape = useCallback(() => {
-    if (modalOpen) {
-      closeModal();
-    } else if (detailHabitId) {
-      setDetailHabitId(null);
-    }
+    if (modalOpen) closeModal();
+    else if (detailHabitId) setDetailHabitId(null);
   }, [modalOpen, detailHabitId, closeModal]);
 
   useKeyboardShortcuts({
@@ -117,141 +96,107 @@ export function CadenceWorkspace({
     onJumpToday: handleJumpToday,
     onToggleTheme: store.toggleTheme,
     onEscape: handleEscape,
-    disabled: modalOpen || embedded,
+    disabled: modalOpen || !store.state.onboarded,
   });
 
-  return (
-    <div
-      className={`relative text-[var(--text-primary)] ${
-        embedded ? 'min-h-full' : 'min-h-dvh'
-      }`}
-    >
-      <LiquidBackdrop />
+  if (!store.state.onboarded) {
+    return (
+      <>
+        <OnboardingView
+          onComplete={store.completeOnboarding}
+          onAddCustom={openNewModal}
+        />
+        <HabitModal
+          open={modalOpen}
+          editingHabit={null}
+          onClose={closeModal}
+          onSubmit={handleModalSubmit}
+        />
+      </>
+    );
+  }
 
-      <Header
-        activeTab={activeTab}
-        onChangeTab={handleChangeTab}
-        isDark={store.isDark}
-        onToggleTheme={store.toggleTheme}
-        soundEnabled={store.soundEnabled}
-        onToggleSound={store.toggleSound}
-        onNewHabit={openNewModal}
-        onBackToShowcase={onBackToShowcase}
-        embedded={embedded}
-        layoutScope={layoutScope}
+  return (
+    <AppShell
+      activeTab={activeTab}
+      onChangeTab={handleChangeTab}
+      summary={summary}
+      onNewHabit={openNewModal}
+      onBackToShowcase={onBackToShowcase}
+    >
+      <UpdateBanner
+        visible={updater.showBanner}
+        update={updater.updateAvailable}
+        canAutoInstall={updater.canAutoInstall}
+        downloading={updater.downloading}
+        progress={updater.progress}
+        statusText={updater.statusText}
+        needsInstallPermission={updater.needsInstallPermission}
+        onInstall={() => void updater.installUpdate()}
+        onRetryCachedInstall={() => void updater.retryCachedInstall()}
+        onDismiss={updater.dismissUpdate}
       />
 
-      <main
-        className={`mx-auto max-w-[980px] ${
-          embedded
-            ? 'px-3.5 pt-4 pb-28 sm:px-5 sm:pt-5 sm:pb-12'
-            : 'px-4 pt-5 pb-28 sm:px-6 sm:pt-8 sm:pb-20'
-        }`}
-      >
-        <UpdateBanner
-          visible={updater.showBanner}
-          update={updater.updateAvailable}
-          canAutoInstall={updater.canAutoInstall}
-          downloading={updater.downloading}
-          progress={updater.progress}
-          statusText={updater.statusText}
-          needsInstallPermission={updater.needsInstallPermission}
-          onInstall={() => void updater.installUpdate()}
-          onRetryCachedInstall={() => void updater.retryCachedInstall()}
-          onDismiss={updater.dismissUpdate}
+      {activeTab === 'today' && (
+        <TodayView
+          habits={store.state.habits}
+          completions={store.state.completions}
+          freezes={store.state.freezes}
+          selectedDate={store.selectedDate}
+          todayIso={store.todayIso}
+          isDark={store.isDark}
+          onSelectDate={(iso) => {
+            playTap(store.soundEnabled);
+            store.setSelectedDate(iso);
+          }}
+          onToggleHabit={(habitId) => store.toggleHabit(habitId, store.selectedDate)}
+          onStepHabit={(habitId, delta) => store.stepHabitValue(habitId, store.selectedDate, delta)}
+          onToggleFreeze={store.toggleFreeze}
+          onOpenDetail={setDetailHabitId}
+          onNewHabit={openNewModal}
         />
-
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            variants={VIEW_TRANSITION_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
-            {activeTab === 'today' && (
-              <TodayView
-                habits={store.state.habits}
-                completions={store.state.completions}
-                moods={store.state.moods}
-                freezes={store.state.freezes}
-                selectedDate={store.selectedDate}
-                todayIso={store.todayIso}
-                isDark={store.isDark}
-                onSelectDate={(iso) => {
-                  playTap(store.soundEnabled);
-                  store.setSelectedDate(iso);
-                }}
-                onToggleHabit={(habitId) => store.toggleHabit(habitId, store.selectedDate)}
-                onStepHabit={(habitId, delta) =>
-                  store.stepHabitValue(habitId, store.selectedDate, delta)
-                }
-                onSetMood={(level) => store.setMood(store.selectedDate, level)}
-                onToggleFreeze={store.toggleFreeze}
-                onOpenDetail={setDetailHabitId}
-                onStartFocus={handleStartFocus}
-                onNewHabit={openNewModal}
-                onLoadDemo={store.loadDemoData}
-                layoutScope={layoutScope}
-              />
-            )}
-
-            {activeTab === 'focus' && (
-              <FocusView
-                habits={store.state.habits}
-                isDark={store.isDark}
-                soundEnabled={store.soundEnabled}
-                initialHabitId={focusHabitId}
-                onCompleteSession={store.logFocusSession}
-                layoutScope={layoutScope}
-              />
-            )}
-
-            {activeTab === 'insights' && (
-              <InsightsView
-                habits={store.state.habits}
-                completions={store.state.completions}
-                moods={store.state.moods}
-                freezes={store.state.freezes}
-                todayIso={store.todayIso}
-                isDark={store.isDark}
-                onOpenDetail={setDetailHabitId}
-              />
-            )}
-
-            {activeTab === 'manage' && (
-              <ManageHabitsView
-                state={store.state}
-                isDark={store.isDark}
-                soundEnabled={store.soundEnabled}
-                onToggleSound={store.toggleSound}
-                onNewHabit={openNewModal}
-                onEditHabit={openEditModal}
-                onArchiveHabit={store.archiveHabit}
-                onDeleteHabit={store.deleteHabit}
-                onReorderHabit={store.reorderHabit}
-                onAddPack={store.addHabitPack}
-                onImport={store.importState}
-                onLoadDemo={store.loadDemoData}
-                onResetAll={store.resetAllData}
-                updater={updater}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      {!embedded && (
-        <footer className="mx-auto hidden max-w-[980px] px-4 pb-10 text-center text-[12px] text-[var(--text-tertiary)] sm:block sm:px-6">
-          Cadence {updater.currentVersion} хранит все данные локально на вашем устройстве
-        </footer>
       )}
 
-      <MobileBottomDock
-        activeTab={activeTab}
-        onChangeTab={handleChangeTab}
-        layoutScope={layoutScope}
-      />
+      {activeTab === 'focus' && (
+        <FocusView
+          habits={store.state.habits}
+          isDark={store.isDark}
+          soundEnabled={store.soundEnabled}
+          onCompleteSession={store.logFocusSession}
+        />
+      )}
+
+      {activeTab === 'insights' && (
+        <InsightsView
+          habits={store.state.habits}
+          completions={store.state.completions}
+          moods={store.state.moods}
+          freezes={store.state.freezes}
+          selectedDate={store.selectedDate}
+          todayIso={store.todayIso}
+          isDark={store.isDark}
+          onSetMood={(level) => store.setMood(store.selectedDate, level)}
+          onOpenDetail={setDetailHabitId}
+        />
+      )}
+
+      {activeTab === 'manage' && (
+        <ManageHabitsView
+          state={store.state}
+          isDark={store.isDark}
+          onToggleTheme={store.toggleTheme}
+          soundEnabled={store.soundEnabled}
+          onToggleSound={store.toggleSound}
+          onEditHabit={openEditModal}
+          onArchiveHabit={store.archiveHabit}
+          onDeleteHabit={store.deleteHabit}
+          onReorderHabit={store.reorderHabit}
+          onAddPack={store.addHabitPack}
+          onImport={store.importState}
+          onResetAll={store.resetAllData}
+          updater={updater}
+        />
+      )}
 
       <HabitDetailSheet
         habit={detailHabit}
@@ -276,6 +221,6 @@ export function CadenceWorkspace({
       />
 
       <Toast toast={store.toast} onDismiss={store.dismissToast} />
-    </div>
+    </AppShell>
   );
 }

@@ -1,7 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react';
 import { X } from '@phosphor-icons/react';
 import type { ToastMessage } from '../hooks/useHabitStore';
-import { SPRING_CALM } from '../lib/motion';
 
 interface ToastProps {
   toast: ToastMessage | null;
@@ -9,48 +7,40 @@ interface ToastProps {
 }
 
 export function Toast({ toast, onDismiss }: ToastProps) {
+  if (!toast) return null;
+
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 sm:bottom-6"
+      className="pointer-events-none fixed inset-x-0 bottom-[76px] z-50 flex justify-center px-4 md:bottom-6"
       role="status"
       aria-live="polite"
     >
-      <AnimatePresence mode="wait">
-        {toast && (
-          <motion.div
-            key={toast.id}
-            initial={{ opacity: 0, y: 14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.97 }}
-            transition={SPRING_CALM}
-            className="liquid-glass-elevated pointer-events-auto flex max-w-[440px] items-center gap-3 rounded-full px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-primary)]"
+      <div
+        key={toast.id}
+        className="toast-enter card-elevated pointer-events-auto flex max-w-[420px] items-center gap-3 rounded-full px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-primary)]"
+      >
+        <span className="truncate">{toast.text}</span>
+        {toast.undoAction && (
+          <button
+            type="button"
+            onClick={() => {
+              toast.undoAction?.();
+              onDismiss();
+            }}
+            className="pressable shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--accent)]"
           >
-            <span className="truncate">{toast.text}</span>
-            {toast.undoAction && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => {
-                  toast.undoAction?.();
-                  onDismiss();
-                }}
-                className="shrink-0 rounded-full bg-white/12 px-2.5 py-0.5 text-[12.5px] font-semibold text-[#67AAFF] hover:bg-white/20"
-              >
-                Отменить
-              </motion.button>
-            )}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={onDismiss}
-              aria-label="Закрыть уведомление"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/65 hover:bg-white/12 hover:text-white"
-            >
-              <X size={13} weight="bold" />
-            </motion.button>
-          </motion.div>
+            Отменить
+          </button>
         )}
-      </AnimatePresence>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Закрыть"
+          className="pressable flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)]"
+        >
+          <X size={13} weight="bold" />
+        </button>
+      </div>
     </div>
   );
 }

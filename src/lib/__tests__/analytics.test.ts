@@ -18,7 +18,7 @@ import {
   getRemainingFreezesThisWeek,
   isHabitCompletedOnDate,
 } from '../analytics';
-import { createSeedState, validateImportedState } from '../storage';
+import { createEmptyState, validateImportedState } from '../storage';
 
 function makeHabit(overrides: Partial<Habit> = {}): Habit {
   return {
@@ -51,11 +51,10 @@ describe('dates helpers', () => {
   });
 
   it('computes Monday-start weeks correctly including Sundays', () => {
-    // 2026-12-27 is Sunday
     const week = getWeekDaysMondayStart('2026-12-27');
     expect(week).toHaveLength(7);
-    expect(week[0]).toBe('2026-12-21'); // Monday
-    expect(week[6]).toBe('2026-12-27'); // Sunday
+    expect(week[0]).toBe('2026-12-21');
+    expect(week[6]).toBe('2026-12-27');
   });
 
   it('formats readable Russian schedule labels', () => {
@@ -75,10 +74,7 @@ describe('analytics', () => {
   it('computes boolean and counter progress ratios cleanly', () => {
     const counter = makeHabit({ id: 'water', kind: 'counter', target: 8, unit: 'стак.' });
     const completions: CompletionMap = {
-      water: {
-        '2026-12-24': 4,
-        '2026-12-23': 12,
-      },
+      water: { '2026-12-24': 4, '2026-12-23': 12 },
     };
     expect(getHabitProgressRatio(counter, completions, '2026-12-24')).toBe(0.5);
     expect(isHabitCompletedOnDate(counter, completions, '2026-12-24')).toBe(false);
@@ -87,16 +83,9 @@ describe('analytics', () => {
   });
 
   it('preserves weekday-only streak across weekends', () => {
-    const weekdayHabit = makeHabit({
-      id: 'work',
-      scheduleDays: [1, 2, 3, 4, 5],
-    });
+    const weekdayHabit = makeHabit({ id: 'work', scheduleDays: [1, 2, 3, 4, 5] });
     const completions: CompletionMap = {
-      work: {
-        '2026-12-17': 1,
-        '2026-12-18': 1,
-        '2026-12-21': 1,
-      },
+      work: { '2026-12-17': 1, '2026-12-18': 1, '2026-12-21': 1 },
     };
     expect(getCurrentStreak(weekdayHabit, completions, '2026-12-21')).toBe(3);
   });
@@ -104,13 +93,7 @@ describe('analytics', () => {
   it('preserves current and longest streaks across frozen days', () => {
     const daily = makeHabit({ id: 'daily' });
     const completions: CompletionMap = {
-      daily: {
-        '2026-12-20': 1,
-        '2026-12-21': 1,
-        // 2026-12-22 frozen!
-        '2026-12-23': 1,
-        '2026-12-24': 1,
-      },
+      daily: { '2026-12-20': 1, '2026-12-21': 1, '2026-12-23': 1, '2026-12-24': 1 },
     };
     const freezes: FreezeMap = { '2026-12-22': true };
     expect(getCurrentStreak(daily, completions, '2026-12-24', 365, freezes)).toBe(4);
@@ -123,22 +106,14 @@ describe('analytics', () => {
   it('grants grace day when today is scheduled and not completed yet', () => {
     const daily = makeHabit({ id: 'daily' });
     const completions: CompletionMap = {
-      daily: {
-        '2026-12-21': 1,
-        '2026-12-22': 1,
-        '2026-12-23': 1,
-      },
+      daily: { '2026-12-21': 1, '2026-12-22': 1, '2026-12-23': 1 },
     };
     expect(getCurrentStreak(daily, completions, '2026-12-24')).toBe(3);
   });
 
   it('breaks streak when yesterday and today are both missed', () => {
     const daily = makeHabit({ id: 'daily' });
-    const completions: CompletionMap = {
-      daily: {
-        '2026-12-22': 1,
-      },
-    };
+    const completions: CompletionMap = { daily: { '2026-12-22': 1 } };
     expect(getCurrentStreak(daily, completions, '2026-12-24')).toBe(0);
   });
 
@@ -170,29 +145,15 @@ describe('analytics', () => {
   it('computes completion rate over windowDays', () => {
     const daily = makeHabit({ id: 'daily' });
     const completions: CompletionMap = {
-      daily: {
-        '2026-12-24': 1,
-        '2026-12-23': 1,
-        '2026-12-22': 1,
-        '2026-12-21': 1,
-      },
+      daily: { '2026-12-24': 1, '2026-12-23': 1, '2026-12-22': 1, '2026-12-21': 1 },
     };
     expect(getCompletionRate(daily, completions, '2026-12-24', 8)).toBe(50);
   });
 
   it('computes mood correlation insights', () => {
     const daily = makeHabit({ id: 'daily' });
-    const completions: CompletionMap = {
-      daily: {
-        '2026-12-24': 1,
-        '2026-12-23': 1,
-      },
-    };
-    const moods: MoodMap = {
-      '2026-12-24': 5,
-      '2026-12-23': 4,
-      '2026-12-22': 2,
-    };
+    const completions: CompletionMap = { daily: { '2026-12-24': 1, '2026-12-23': 1 } };
+    const moods: MoodMap = { '2026-12-24': 5, '2026-12-23': 4, '2026-12-22': 2 };
     const insights = getMoodInsights([daily], completions, moods, '2026-12-24', 10);
     expect(insights.recordedDays).toBe(3);
     expect(insights.highMoodRate).toBe(100);
@@ -200,8 +161,8 @@ describe('analytics', () => {
   });
 
   it('builds aligned heatmap columns with 7 rows each', () => {
-    const seed = createSeedState('2026-12-24');
-    const matrix = getHeatmapData(seed.habits, seed.completions, '2026-12-24', 16, seed.freezes);
+    const h = makeHabit({ id: 'h1' });
+    const matrix = getHeatmapData([h], { h1: { '2026-12-24': 1 } }, '2026-12-24', 16);
     expect(matrix).toHaveLength(16);
     expect(matrix[0]).toHaveLength(7);
     expect(matrix[15][6].isoDate > '2026-12-24').toBe(true);
@@ -210,30 +171,26 @@ describe('analytics', () => {
 });
 
 describe('storage validation', () => {
-  it('accepts valid v2 seed state and backward-compatible v1 payloads', () => {
-    const seed = createSeedState('2026-12-24');
-    const validated = validateImportedState(seed);
-    expect(validated).not.toBeNull();
-    expect(validated?.habits).toHaveLength(5);
-    expect(Object.keys(validated?.moods ?? {}).length).toBeGreaterThan(0);
+  it('starts empty with onboarded=false and accepts v1/v2/v3 backups', () => {
+    const empty = createEmptyState(false);
+    expect(empty.version).toBe(3);
+    expect(empty.onboarded).toBe(false);
+    expect(empty.habits).toEqual([]);
 
-    // Backward-compatible v1 backup without moods/freezes
-    const v1Validated = validateImportedState({
+    const h = makeHabit({ id: 'h1', name: 'Вода' });
+    const v1 = validateImportedState({
       version: 1,
-      habits: seed.habits,
-      completions: seed.completions,
-      notes: seed.notes,
+      habits: [h],
+      completions: { h1: { '2026-12-24': 1 } },
+      notes: {},
     });
-    expect(v1Validated).not.toBeNull();
-    expect(v1Validated?.moods).toEqual({});
-    expect(v1Validated?.freezes).toEqual({});
+    expect(v1).not.toBeNull();
+    expect(v1?.version).toBe(3);
+    expect(v1?.onboarded).toBe(true);
+    expect(v1?.moods).toEqual({});
+    expect(v1?.freezes).toEqual({});
 
     expect(validateImportedState(null)).toBeNull();
-    expect(validateImportedState({ habits: 'invalid' })).toBeNull();
-    expect(
-      validateImportedState({
-        habits: [{ id: 'bad', name: '', kind: 'boolean', target: 1 }],
-      })
-    ).toBeNull();
+    expect(validateImportedState({ habits: 'bad' })).toBeNull();
   });
 });

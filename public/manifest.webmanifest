@@ -1,12 +1,12 @@
 {
   "name": "Cadence — трекер привычек",
   "short_name": "Cadence",
-  "description": "Спокойный трекер привычек в тёмной эстетике Apple: кольца прогресса, фокус-таймер, серии с заморозкой, настроение и аналитика.",
+  "description": "Быстрый минималистичный трекер привычек для Android, Windows, Linux и Web.",
   "start_url": "./?mode=app",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0B0C0F",
-  "theme_color": "#0B0C0F",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
   "lang": "ru",
   "icons": [
     {

@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   AndroidLogo,
   ArrowSquareOut,
-  ArrowsOutSimple,
-  ChartLineUp,
+  Check,
   Desktop,
   DeviceMobile,
   DownloadSimple,
   GithubLogo,
   Globe,
   LinuxLogo,
-  ShieldCheck,
-  Snowflake,
-  Timer,
+  Minus,
+  Plus,
   WindowsLogo,
 } from '@phosphor-icons/react';
 import {
@@ -24,117 +21,103 @@ import {
   fetchLatestRelease,
   type LatestReleaseInfo,
 } from '../lib/releases';
-import { EASE_OUT_CALM, SPRING_LIQUID, SPRING_LENS } from '../lib/motion';
-import { LiquidBackdrop } from './LiquidBackdrop';
-import { GlassCard } from './GlassCard';
 
 interface ShowcaseViewProps {
   onOpenFullApp: () => void;
 }
 
-type PreviewDevice = 'desktop' | 'mobile';
+interface DemoHabit {
+  id: string;
+  name: string;
+  color: string;
+  kind: 'boolean' | 'counter';
+  target: number;
+  unit: string;
+}
 
-const FEATURES = [
-  {
-    title: 'Фокус-таймер с дыханием',
-    description:
-      'Запускайте тихие сессии на 5, 15, 25 или 45 минут. По завершении минуты автоматически засчитываются в выбранную привычку.',
-    Icon: Timer,
-    accent: '#4C9AFF',
-  },
-  {
-    title: 'Заморозка серий',
-    description:
-      'Устал или заболел? Одна заморозка в неделю защищает серии от сброса без чувства вины и ложной статистики.',
-    Icon: Snowflake,
-    accent: '#56CCF2',
-  },
-  {
-    title: 'Настроение и аналитика',
-    description:
-      'Отмечайте состояние одним тапом и смотрите, как ритм привычек связан с энергией. Плюс тепловая карта за 16 недель.',
-    Icon: ChartLineUp,
-    accent: '#34D399',
-  },
-  {
-    title: 'Офлайн и полная приватность',
-    description:
-      'Никаких аккаунтов, рекламы и телеметрии. Все данные живут на вашем устройстве с резервным копированием в JSON.',
-    Icon: ShieldCheck,
-    accent: '#9B98FF',
-  },
+const SANDBOX_HABITS: DemoHabit[] = [
+  { id: 'd1', name: 'Зарядка 15 мин', color: '#30D158', kind: 'boolean', target: 1, unit: '' },
+  { id: 'd2', name: 'Вода', color: '#0A84FF', kind: 'counter', target: 8, unit: 'стак.' },
+  { id: 'd3', name: 'Чтение', color: '#F59E0B', kind: 'counter', target: 30, unit: 'мин' },
+  { id: 'd4', name: 'Сон до 23:30', color: '#5E5CE6', kind: 'boolean', target: 1, unit: '' },
 ];
 
 export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
-  const [device, setDevice] = useState<PreviewDevice>('desktop');
   const [release, setRelease] = useState<LatestReleaseInfo | null>(null);
-  const [loadingRelease, setLoadingRelease] = useState(true);
-  const detectedOs = detectPlatform();
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'phone' | 'desktop'>('desktop');
+  const [demoValues, setDemoValues] = useState<Record<string, number>>({
+    d1: 1,
+    d2: 5,
+    d3: 15,
+    d4: 0,
+  });
+
+  const os = detectPlatform();
 
   useEffect(() => {
     document.documentElement.classList.add('dark');
     const controller = new AbortController();
     fetchLatestRelease(controller.signal)
-      .then((info) => {
-        setRelease(info);
-      })
-      .finally(() => {
-        setLoadingRelease(false);
-      });
+      .then((info) => setRelease(info))
+      .finally(() => setLoading(false));
     return () => controller.abort();
   }, []);
 
-  const versionLabel = release?.tagName ?? `v${APP_VERSION}`;
+  const version = release?.tagName ?? `v${APP_VERSION}`;
   const releasesUrl = release?.htmlUrl ?? RELEASES_PAGE_URL;
 
-  const primaryCta = (() => {
-    if (detectedOs === 'android') {
-      return {
-        label: 'Скачать APK для Android',
-        href: release?.androidApk?.url ?? '#download',
-        isExternal: Boolean(release?.androidApk),
-      };
-    }
-    if (detectedOs === 'windows') {
-      return {
-        label: 'Скачать для Windows',
-        href: release?.windowsSetup?.url ?? '#download',
-        isExternal: Boolean(release?.windowsSetup),
-      };
-    }
-    if (detectedOs === 'linux') {
-      return {
-        label: 'Скачать для Linux',
-        href: release?.linuxAppImage?.url ?? '#download',
-        isExternal: Boolean(release?.linuxAppImage),
-      };
-    }
-    return {
-      label: 'Скачать Cadence',
-      href: '#download',
-      isExternal: false,
-    };
-  })();
+  const doneCount = SANDBOX_HABITS.filter((h) => (demoValues[h.id] ?? 0) >= h.target).length;
+  const totalRatio =
+    SANDBOX_HABITS.reduce(
+      (acc, h) => acc + Math.min(1, (demoValues[h.id] ?? 0) / h.target),
+      0
+    ) / SANDBOX_HABITS.length;
+  const pct = Math.round(totalRatio * 100);
+
+  const ringSize = 44;
+  const ringStroke = 4;
+  const ringR = (ringSize - ringStroke) / 2;
+  const ringC = 2 * Math.PI * ringR;
+  const ringOffset = ringC * (1 - totalRatio);
+
+  const toggleDemo = (h: DemoHabit) => {
+    setDemoValues((prev) => ({
+      ...prev,
+      [h.id]: (prev[h.id] ?? 0) >= h.target ? 0 : h.target,
+    }));
+  };
+
+  const stepDemo = (h: DemoHabit, delta: number) => {
+    setDemoValues((prev) => ({
+      ...prev,
+      [h.id]: Math.max(0, Math.min(h.target * 2, (prev[h.id] ?? 0) + delta)),
+    }));
+  };
+
+  const primaryCta =
+    os === 'android'
+      ? { label: 'Скачать APK для Android', href: release?.androidApk?.url ?? '#download', ext: Boolean(release?.androidApk) }
+      : os === 'windows'
+        ? { label: 'Скачать для Windows', href: release?.windowsSetup?.url ?? '#download', ext: Boolean(release?.windowsSetup) }
+        : os === 'linux'
+          ? { label: 'Скачать для Linux', href: release?.linuxAppImage?.url ?? '#download', ext: Boolean(release?.linuxAppImage) }
+          : { label: 'Скачать Cadence', href: '#download', ext: false };
 
   return (
-    <div className="relative min-h-dvh text-[var(--text-primary)]">
-      <LiquidBackdrop />
-      {/* Sticky Minimal Liquid Glass Header */}
-      <header className="apple-glass safe-top sticky top-0 z-30">
-        <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
-          <a
-            href="#top"
-            className="flex shrink-0 items-center gap-2.5 text-[var(--text-primary)]"
-            aria-label="Cadence — в начало"
-          >
-            <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="var(--ring-track)" strokeWidth="2.8" />
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Crisp Solid Top Bar */}
+      <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--bg-bar)]">
+        <div className="mx-auto flex h-14 max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6">
+          <a href="#top" className="flex items-center gap-2.5">
+            <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="11" stroke="var(--ring-track)" strokeWidth="3" />
               <circle
                 cx="14"
                 cy="14"
                 r="11"
                 stroke="var(--accent)"
-                strokeWidth="2.8"
+                strokeWidth="3"
                 strokeLinecap="round"
                 strokeDasharray="52 18"
                 transform="rotate(-90 14 14)"
@@ -143,464 +126,330 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                 cx="14"
                 cy="14"
                 r="6"
-                stroke="var(--success)"
-                strokeWidth="2.6"
+                stroke="var(--success-fill)"
+                strokeWidth="2.8"
                 strokeLinecap="round"
                 strokeDasharray="28 10"
                 transform="rotate(-90 14 14)"
               />
             </svg>
-            <span className="text-[15px] font-semibold tracking-[-0.02em]">Cadence</span>
+            <span className="text-[15.5px] font-semibold tracking-[-0.02em]">Cadence</span>
           </a>
 
-          <nav
-            aria-label="Навигация по странице"
-            className="hidden items-center gap-7 text-[13.5px] font-medium text-[var(--text-secondary)] md:flex"
-          >
-            <a href="#demo" className="transition-colors hover:text-[var(--text-primary)]">
-              Демо
-            </a>
-            <a href="#features" className="transition-colors hover:text-[var(--text-primary)]">
-              Возможности
-            </a>
-            <a href="#download" className="transition-colors hover:text-[var(--text-primary)]">
-              Скачать
-            </a>
+          <nav className="hidden items-center gap-6 text-[13.5px] font-medium text-[var(--text-secondary)] sm:flex">
+            <a href="#try" className="hover:text-[var(--text-primary)]">Попробовать</a>
+            <a href="#download" className="hover:text-[var(--text-primary)]">Скачать</a>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1.5 transition-colors hover:text-[var(--text-primary)]"
+              className="flex items-center gap-1.5 hover:text-[var(--text-primary)]"
             >
-              <GithubLogo size={16} aria-hidden="true" />
+              <GithubLogo size={15} aria-hidden="true" />
               GitHub
             </a>
           </nav>
 
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.95 }}
             onClick={onOpenFullApp}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-[13px] font-medium whitespace-nowrap text-white hover:bg-[var(--accent-hover)]"
+            className="pressable h-9 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold whitespace-nowrap text-white hover:bg-[var(--accent-hover)]"
           >
-            <span>Открыть трекер</span>
-          </motion.button>
+            Открыть веб-версию
+          </button>
         </div>
       </header>
 
       <main id="top">
         {/* Hero */}
-        <section className="mx-auto max-w-[820px] px-4 pt-16 pb-12 text-center sm:px-6 sm:pt-24 sm:pb-16">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_CALM }}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-1 text-[12.5px] font-medium text-[var(--text-secondary)]"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
-            <span>Версия {versionLabel} · Android, Windows, Linux и Web</span>
-          </motion.div>
+        <section className="mx-auto max-w-[720px] px-4 pt-16 pb-12 text-center sm:px-6 sm:pt-24 sm:pb-16">
+          <span className="inline-block rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
+            {version} · Android, Windows, Linux и Web
+          </span>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.58, delay: 0.06, ease: EASE_OUT_CALM }}
-            className="mt-6 text-[38px] font-semibold leading-[1.08] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[58px]"
-          >
-            Привычки в спокойном ритме
-          </motion.h1>
+          <h1 className="mt-5 text-[36px] font-semibold leading-[1.08] tracking-[-0.035em] sm:text-[54px]">
+            Трекер привычек без шума и лагов
+          </h1>
 
-          <motion.p
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.14, ease: EASE_OUT_CALM }}
-            className="mx-auto mt-5 max-w-[560px] text-[16px] leading-[1.58] text-[var(--text-secondary)] sm:text-[18px]"
-          >
-            Тёмный минималистичный трекер с мягкими анимациями, фокус-таймером, защитой серий и
-            полностью локальным хранением. Попробуйте прямо ниже или установите на своё устройство.
-          </motion.p>
+          <p className="mx-auto mt-4 max-w-[520px] text-[16px] leading-relaxed text-[var(--text-secondary)] sm:text-[17.5px]">
+            Чистый тёмный интерфейс, мгновенный отклик, настройка под себя с нуля и обновления в
+            одну кнопку прямо из приложения.
+          </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.22, ease: EASE_OUT_CALM }}
-            className="mt-9 flex flex-wrap items-center justify-center gap-3"
-          >
-            <motion.a
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <a
               href={primaryCta.href}
-              {...(primaryCta.isExternal ? { target: '_blank', rel: 'noreferrer' } : {})}
-              whileTap={{ scale: 0.96 }}
-              className="flex h-12 items-center gap-2 rounded-full bg-[var(--accent)] px-7 text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(76,154,255,0.28)] hover:bg-[var(--accent-hover)]"
+              {...(primaryCta.ext ? { target: '_blank', rel: 'noreferrer' } : {})}
+              className="pressable flex h-12 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-white hover:bg-[var(--accent-hover)]"
             >
               <DownloadSimple size={18} weight="bold" aria-hidden="true" />
               <span>{primaryCta.label}</span>
-            </motion.a>
+            </a>
 
-            <motion.a
-              href="#demo"
-              whileTap={{ scale: 0.96 }}
-              className="hover-surface flex h-12 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 text-[15px] font-medium text-[var(--text-primary)]"
+            <button
+              type="button"
+              onClick={onOpenFullApp}
+              className="pressable hover-bg flex h-12 items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 text-[15px] font-medium"
             >
-              <span>Потапать на сайте</span>
-            </motion.a>
-          </motion.div>
+              Начать в браузере
+            </button>
+          </div>
         </section>
 
-        {/* Interactive Live Preview Section */}
-        <section id="demo" className="mx-auto max-w-[1120px] px-4 pb-20 sm:px-6 sm:pb-28">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        {/* Lightweight Interactive Sandbox (zero iframe, zero lag!) */}
+        <section id="try" className="mx-auto max-w-[1040px] px-4 pb-20 sm:px-6 sm:pb-24">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[22px]">
-                Живой предпросмотр приложения
-              </h2>
-              <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
-                Это не скриншот — нажимайте на кольца, таймер, настроение и вкладки прямо здесь
+              <h2 className="text-[20px] font-semibold tracking-[-0.02em]">Потапайте прямо здесь</h2>
+              <p className="text-[13.5px] text-[var(--text-secondary)]">
+                Быстрый пример — ваш личный трекер откроется чистым
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div
-                className="inline-flex items-center rounded-full bg-[var(--bg-surface)] p-1 ring-1 ring-[var(--border-hairline)]"
-                role="tablist"
-                aria-label="Формат экрана"
-              >
-                {(
-                  [
-                    { id: 'desktop', label: 'Десктоп', Icon: Desktop },
-                    { id: 'mobile', label: 'Смартфон', Icon: DeviceMobile },
-                  ] as const
-                ).map(({ id, label, Icon }) => {
-                  const active = device === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setDevice(id)}
-                      className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                        active
-                          ? 'text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="showcase-device-pill"
-                          transition={SPRING_LENS}
-                          className="liquid-glass-lens absolute inset-0 rounded-full"
-                        />
-                      )}
-                      <Icon size={14} className="relative z-10" aria-hidden="true" />
-                      <span className="relative z-10">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <motion.button
+            <div className="inline-flex rounded-full bg-[var(--bg-subtle)] p-1">
+              <button
                 type="button"
-                whileTap={{ scale: 0.95 }}
-                onClick={onOpenFullApp}
-                className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-[12.5px] font-medium text-[var(--text-primary)] ring-1 ring-[var(--border-hairline)]"
+                onClick={() => setViewMode('desktop')}
+                className={`pressable flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium ${
+                  viewMode === 'desktop' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                }`}
               >
-                <ArrowsOutSimple size={14} aria-hidden="true" />
-                <span>На весь экран</span>
-              </motion.button>
+                <Desktop size={14} />
+                ПК
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('phone')}
+                className={`pressable flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium ${
+                  viewMode === 'phone' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                <DeviceMobile size={14} />
+                Телефон
+              </button>
             </div>
           </div>
 
           <div className="flex justify-center">
-            <motion.div
-              layout
-              transition={SPRING_LIQUID}
-              className={`device-frame-shadow w-full overflow-hidden bg-[var(--bg-canvas)] ${
-                device === 'mobile'
-                  ? 'max-w-[404px] rounded-[42px] border-[7px] border-[#1F2430]'
-                  : 'max-w-[1060px] rounded-[24px] border border-white/10'
+            <div
+              className={`w-full overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-canvas)] transition-all duration-200 ${
+                viewMode === 'phone' ? 'max-w-[380px] rounded-[32px]' : 'max-w-[820px] rounded-2xl'
               }`}
             >
-              {/* Window chrome */}
-              <AnimatePresence mode="wait">
-                {device === 'desktop' ? (
-                  <motion.div
-                    key="desktop-bar"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="flex h-10 items-center justify-between border-b border-[var(--border-hairline)] bg-[#0F1117] px-4"
-                  >
-                    <div className="flex items-center gap-2" aria-hidden="true">
-                      <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                    </div>
-                    <span className="text-[12px] font-medium text-[var(--text-tertiary)]">
-                      Cadence — {versionLabel}
-                    </span>
-                    <span className="w-10" aria-hidden="true" />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="mobile-notch"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="flex h-7 items-center justify-center bg-[#0B0C0F]"
-                    aria-hidden="true"
-                  >
-                    <span className="h-4 w-24 rounded-full bg-[#1C2029]" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Live Embedded Interactive App (real viewport iframe so Desktop & Smartphone media queries are 100% authentic) */}
-              <div
-                className={`bg-[var(--bg-canvas)] ${
-                  device === 'mobile' ? 'h-[640px]' : 'h-[660px]'
-                }`}
-              >
-                <iframe
-                  src="./?mode=app&embedded=1"
-                  title="Интерактивный предпросмотр Cadence"
-                  className="h-full w-full border-0 bg-[var(--bg-canvas)]"
-                />
+              <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg-bar)] px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`}>
+                    <circle cx={ringSize / 2} cy={ringSize / 2} r={ringR} fill="none" stroke="var(--ring-track)" strokeWidth={ringStroke} />
+                    <circle
+                      cx={ringSize / 2}
+                      cy={ringSize / 2}
+                      r={ringR}
+                      fill="none"
+                      stroke={pct >= 100 ? 'var(--success-fill)' : 'var(--accent)'}
+                      strokeWidth={ringStroke}
+                      strokeLinecap="round"
+                      strokeDasharray={ringC}
+                      strokeDashoffset={ringOffset}
+                      transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
+                      className="ring-progress"
+                    />
+                  </svg>
+                  <div>
+                    <p className="text-[15px] font-semibold">Сегодня</p>
+                    <p className="tabular-nums text-[12.5px] text-[var(--text-secondary)]">
+                      {doneCount} из {SANDBOX_HABITS.length} · {pct}%
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)]">
+                  Демо
+                </span>
               </div>
-            </motion.div>
-          </div>
-        </section>
 
-        {/* Feature Bento */}
-        <section id="features" className="mx-auto max-w-[1120px] px-4 pb-20 sm:px-6 sm:pb-28">
-          <div className="mb-10 max-w-[540px]">
-            <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[36px]">
-              Ничего лишнего, только то, что держит темп
-            </h2>
-            <p className="mt-3 text-[15.5px] leading-relaxed text-[var(--text-secondary)]">
-              Каждый экран сделан так, чтобы не перегружать глаза вечером и отвечать на нажатия
-              мягким физическим откликом.
-            </p>
-          </div>
+              <div className={`space-y-2 p-4 ${viewMode === 'phone' ? '' : 'sm:grid sm:grid-cols-2 sm:gap-2.5 sm:space-y-0'}`}>
+                {SANDBOX_HABITS.map((h) => {
+                  const val = demoValues[h.id] ?? 0;
+                  const done = val >= h.target;
+                  const step = h.target >= 20 ? 5 : 1;
+                  return (
+                    <div
+                      key={h.id}
+                      className={`card flex items-center gap-3 rounded-2xl px-3.5 py-3 ${done ? 'opacity-75' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleDemo(h)}
+                        aria-pressed={done}
+                        aria-label={h.name}
+                        className="check-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: done ? h.color : 'transparent',
+                          border: `2px solid ${done ? h.color : 'var(--border-strong)'}`,
+                        }}
+                      >
+                        {done && <Check size={17} weight="bold" className="check-bounce text-white" />}
+                      </button>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {FEATURES.map(({ title, description, Icon, accent }, idx) => (
-              <motion.div
-                key={title}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_CALM }}
-              >
-                <GlassCard as="article" interactive className="h-full rounded-[28px] p-6 sm:p-7">
-                  <span
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl"
-                    style={{ backgroundColor: `${accent}24`, color: accent }}
-                    aria-hidden="true"
-                  >
-                    <Icon size={22} weight="fill" />
-                  </span>
-                  <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-                    {title}
-                  </h3>
-                  <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                    {description}
-                  </p>
-                </GlassCard>
-              </motion.div>
-            ))}
+                      <div className="min-w-0 flex-1">
+                        <p className={`truncate text-[14.5px] font-medium ${done ? 'text-[var(--text-secondary)] line-through' : ''}`}>
+                          {h.name}
+                        </p>
+                        {h.kind === 'counter' && (
+                          <p className="tabular-nums text-[12px] text-[var(--text-secondary)]">
+                            {val} / {h.target} {h.unit}
+                          </p>
+                        )}
+                      </div>
+
+                      {h.kind === 'counter' && (
+                        <div className="flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => stepDemo(h, -step)}
+                            disabled={val <= 0}
+                            aria-label={`Меньше ${h.name}`}
+                            className="pressable flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30"
+                          >
+                            <Minus size={12} weight="bold" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => stepDemo(h, step)}
+                            aria-label={`Больше ${h.name}`}
+                            className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-elevated)]"
+                          >
+                            <Plus size={12} weight="bold" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 
         {/* Downloads */}
-        <section id="download" className="mx-auto max-w-[1120px] px-4 pb-24 sm:px-6 sm:pb-32">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-[540px]">
-              <h2 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[36px]">
-                Скачать Cadence {versionLabel}
+        <section id="download" className="mx-auto max-w-[1040px] px-4 pb-24 sm:px-6">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-[26px] font-semibold tracking-[-0.03em] sm:text-[32px]">
+                Скачать Cadence {version}
               </h2>
-              <p className="mt-3 text-[15.5px] leading-relaxed text-[var(--text-secondary)]">
-                Нативные сборки собираются автоматически в GitHub Actions и публикуются в Releases.
+              <p className="mt-1 text-[14.5px] text-[var(--text-secondary)]">
+                Прямые сборки для всех платформ — новые версии обновляются внутри приложения
               </p>
             </div>
-
             <a
               href={releasesUrl}
               target="_blank"
               rel="noreferrer"
-              className="pressable inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--accent)] hover:underline"
+              className="flex items-center gap-1 text-[13.5px] font-medium text-[var(--accent)] hover:underline"
             >
-              <span>Все релизы на GitHub</span>
-              <ArrowSquareOut size={15} aria-hidden="true" />
+              Все релизы
+              <ArrowSquareOut size={14} />
             </a>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {/* Android */}
-            <motion.article
-              whileHover={{ y: -4 }}
-              transition={SPRING_LIQUID}
-              className={`surface-card flex flex-col rounded-[26px] p-6 ${
-                detectedOs === 'android' ? 'ring-1 ring-[var(--accent)]/50' : ''
-              }`}
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#34D399]/14 text-[#34D399]">
-                <AndroidLogo size={24} weight="fill" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 text-[18px] font-semibold text-[var(--text-primary)]">Android</h3>
-              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                Установочный файл APK (Android 8+)
-              </p>
-              <div className="mt-auto pt-6 space-y-2">
-                <motion.a
-                  whileTap={{ scale: 0.96 }}
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <article className={`card flex flex-col rounded-2xl p-5 ${os === 'android' ? 'ring-1 ring-[var(--accent)]' : ''}`}>
+              <AndroidLogo size={28} weight="fill" className="text-[#30D158]" />
+              <h3 className="mt-3 text-[17px] font-semibold">Android</h3>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">APK для телефонов (Android 8+)</p>
+              <div className="mt-auto pt-5">
+                <a
                   href={release?.androidApk?.url ?? releasesUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-[13.5px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                  className="pressable flex h-10 w-full items-center justify-center rounded-full bg-[var(--accent)] text-[13.5px] font-semibold text-white"
                 >
-                  <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-                  <span>
-                    {release?.androidApk
-                      ? `APK · ${release.androidApk.sizeLabel}`
-                      : loadingRelease
-                        ? 'Поиск сборки...'
-                        : 'Скачать APK'}
-                  </span>
-                </motion.a>
+                  {release?.androidApk ? `APK · ${release.androidApk.sizeLabel}` : loading ? 'Загрузка...' : 'Скачать APK'}
+                </a>
               </div>
-            </motion.article>
+            </article>
 
-            {/* Windows */}
-            <motion.article
-              whileHover={{ y: -4 }}
-              transition={SPRING_LIQUID}
-              className={`surface-card flex flex-col rounded-[26px] p-6 ${
-                detectedOs === 'windows' ? 'ring-1 ring-[var(--accent)]/50' : ''
-              }`}
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#4C9AFF]/14 text-[#4C9AFF]">
-                <WindowsLogo size={24} weight="fill" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 text-[18px] font-semibold text-[var(--text-primary)]">Windows</h3>
-              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                Установщик NSIS и portable (.exe, x64)
-              </p>
-              <div className="mt-auto pt-6 space-y-2">
-                <motion.a
-                  whileTap={{ scale: 0.96 }}
+            <article className={`card flex flex-col rounded-2xl p-5 ${os === 'windows' ? 'ring-1 ring-[var(--accent)]' : ''}`}>
+              <WindowsLogo size={28} weight="fill" className="text-[#0A84FF]" />
+              <h3 className="mt-3 text-[17px] font-semibold">Windows</h3>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Setup и Portable (.exe, x64)</p>
+              <div className="mt-auto space-y-2 pt-5">
+                <a
                   href={release?.windowsSetup?.url ?? releasesUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-[13.5px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                  className="pressable flex h-10 w-full items-center justify-center rounded-full bg-[var(--accent)] text-[13.5px] font-semibold text-white"
                 >
-                  <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-                  <span>
-                    {release?.windowsSetup
-                      ? `Установщик · ${release.windowsSetup.sizeLabel}`
-                      : loadingRelease
-                        ? 'Поиск сборки...'
-                        : 'Скачать .exe'}
-                  </span>
-                </motion.a>
+                  {release?.windowsSetup ? `Setup · ${release.windowsSetup.sizeLabel}` : loading ? 'Загрузка...' : 'Скачать .exe'}
+                </a>
                 {release?.windowsPortable && (
                   <a
                     href={release.windowsPortable.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-surface flex h-9 w-full items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-medium text-[var(--text-primary)]"
+                    className="pressable hover-bg flex h-9 w-full items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-medium"
                   >
                     Portable · {release.windowsPortable.sizeLabel}
                   </a>
                 )}
               </div>
-            </motion.article>
+            </article>
 
-            {/* Linux */}
-            <motion.article
-              whileHover={{ y: -4 }}
-              transition={SPRING_LIQUID}
-              className={`surface-card flex flex-col rounded-[26px] p-6 ${
-                detectedOs === 'linux' ? 'ring-1 ring-[var(--accent)]/50' : ''
-              }`}
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F59E0B]/14 text-[#F59E0B]">
-                <LinuxLogo size={24} weight="fill" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 text-[18px] font-semibold text-[var(--text-primary)]">Linux</h3>
-              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                AppImage для любых дистрибутивов и .deb
-              </p>
-              <div className="mt-auto pt-6 space-y-2">
-                <motion.a
-                  whileTap={{ scale: 0.96 }}
+            <article className={`card flex flex-col rounded-2xl p-5 ${os === 'linux' ? 'ring-1 ring-[var(--accent)]' : ''}`}>
+              <LinuxLogo size={28} weight="fill" className="text-[#F59E0B]" />
+              <h3 className="mt-3 text-[17px] font-semibold">Linux</h3>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">AppImage и .deb (x64)</p>
+              <div className="mt-auto space-y-2 pt-5">
+                <a
                   href={release?.linuxAppImage?.url ?? releasesUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-[13.5px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                  className="pressable flex h-10 w-full items-center justify-center rounded-full bg-[var(--accent)] text-[13.5px] font-semibold text-white"
                 >
-                  <DownloadSimple size={15} weight="bold" aria-hidden="true" />
-                  <span>
-                    {release?.linuxAppImage
-                      ? `AppImage · ${release.linuxAppImage.sizeLabel}`
-                      : loadingRelease
-                        ? 'Поиск сборки...'
-                        : 'AppImage / .deb'}
-                  </span>
-                </motion.a>
+                  {release?.linuxAppImage ? `AppImage · ${release.linuxAppImage.sizeLabel}` : loading ? 'Загрузка...' : 'AppImage'}
+                </a>
                 {release?.linuxDeb && (
                   <a
                     href={release.linuxDeb.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover-surface flex h-9 w-full items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-medium text-[var(--text-primary)]"
+                    className="pressable hover-bg flex h-9 w-full items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-medium"
                   >
-                    Debian / Ubuntu (.deb) · {release.linuxDeb.sizeLabel}
+                    .deb · {release.linuxDeb.sizeLabel}
                   </a>
                 )}
               </div>
-            </motion.article>
+            </article>
 
-            {/* Web / PWA */}
-            <motion.article
-              whileHover={{ y: -4 }}
-              transition={SPRING_LIQUID}
-              className="surface-card flex flex-col rounded-[26px] p-6"
-            >
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#9B98FF]/14 text-[#9B98FF]">
-                <Globe size={24} weight="fill" aria-hidden="true" />
-              </span>
-              <h3 className="mt-4 text-[18px] font-semibold text-[var(--text-primary)]">
-                Веб / PWA
-              </h3>
-              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                Без установки, прямо в браузере или на экран «Домой»
-              </p>
-              <div className="mt-auto pt-6">
-                <motion.button
+            <article className="card flex flex-col rounded-2xl p-5">
+              <Globe size={28} weight="fill" className="text-[#5E5CE6]" />
+              <h3 className="mt-3 text-[17px] font-semibold">Web / PWA</h3>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Прямо в браузере без установки</p>
+              <div className="mt-auto pt-5">
+                <button
                   type="button"
-                  whileTap={{ scale: 0.96 }}
                   onClick={onOpenFullApp}
-                  className="hover-surface flex h-10 w-full items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[13.5px] font-medium text-[var(--text-primary)] ring-1 ring-[var(--border-strong)]"
+                  className="pressable hover-bg flex h-10 w-full items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[13.5px] font-semibold"
                 >
-                  Открыть веб-версию
-                </motion.button>
+                  Открыть
+                </button>
               </div>
-            </motion.article>
+            </article>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border-hairline)]">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-8 text-[13px] text-[var(--text-tertiary)] sm:px-6">
-          <span>Cadence {versionLabel} · Открытый исходный код, локальное хранение</span>
+      <footer className="border-t border-[var(--border)]">
+        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3 px-4 py-7 text-[13px] text-[var(--text-tertiary)] sm:px-6">
+          <span>Cadence {version} · Локальное хранение, без рекламы и серверов</span>
           <a
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
-            <GithubLogo size={15} aria-hidden="true" />
-            <span>blinoed-UWU/cadence-habits</span>
+            <GithubLogo size={15} />
+            blinoed-UWU/cadence-habits
           </a>
         </div>
       </footer>

@@ -36,30 +36,24 @@ export interface Habit {
   name: string;
   description: string;
   kind: HabitKind;
-  target: number; // 1 for boolean; >= 1 for counter
-  unit: string; // e.g. 'стак.', 'мин', 'стр.'
+  target: number;
+  unit: string;
   color: HabitColor;
   icon: HabitIconName;
   timeOfDay: TimeOfDay;
-  scheduleDays: WeekdayIndex[]; // sorted unique 0..6
-  createdAt: string; // local ISO YYYY-MM-DD
+  scheduleDays: WeekdayIndex[];
+  createdAt: string;
   archived: boolean;
 }
 
-/** habitId -> isoDate (YYYY-MM-DD) -> numeric value (boolean uses 1) */
 export type CompletionMap = Record<string, Record<string, number>>;
-
-/** habitId -> isoDate (YYYY-MM-DD) -> note text */
 export type NotesMap = Record<string, Record<string, string>>;
-
-/** isoDate (YYYY-MM-DD) -> mood level 1..5 */
 export type MoodMap = Record<string, MoodLevel>;
-
-/** isoDate (YYYY-MM-DD) -> true when day is protected by streak freeze */
 export type FreezeMap = Record<string, boolean>;
 
 export interface AppState {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
+  onboarded: boolean;
   habits: Habit[];
   completions: CompletionMap;
   notes: NotesMap;
@@ -71,8 +65,8 @@ export interface DaySummary {
   isoDate: string;
   scheduledCount: number;
   completedCount: number;
-  progressRatio: number; // average progress across scheduled habits (0..1)
-  percentage: number; // 0..100 integer
+  progressRatio: number;
+  percentage: number;
 }
 
 export interface HeatmapCell {
@@ -97,8 +91,8 @@ export interface MoodInsights {
   recordedDays: number;
   highMoodDays: number;
   lowMoodDays: number;
-  highMoodRate: number | null; // % avg completion on days with mood >= 4
-  lowMoodRate: number | null; // % avg completion on days with mood <= 3
+  highMoodRate: number | null;
+  lowMoodRate: number | null;
 }
 
 export interface Milestone {
@@ -107,7 +101,7 @@ export interface Milestone {
   description: string;
   targetLabel: string;
   unlocked: boolean;
-  progress: number; // 0..1
+  progress: number;
   icon: 'Fire' | 'CalendarCheck' | 'Trophy' | 'Target' | 'Medal' | 'Lightning';
 }
 

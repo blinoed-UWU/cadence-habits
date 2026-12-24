@@ -4,7 +4,7 @@ const https = require('node:https');
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 
-const BG_COLOR = '#07090E';
+const BG_COLOR = '#09090B';
 const MAX_REDIRECTS = 8;
 
 function sanitizeFileName(raw) {

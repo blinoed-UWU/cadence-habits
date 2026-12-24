@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   Archive,
   ArrowCounterClockwise,
@@ -20,7 +19,6 @@ import {
 } from '../lib/analytics';
 import { formatHeaderDateRu, formatScheduleLabelRu, formatShortDayRu } from '../lib/dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS, TIME_OF_DAY_LABELS } from '../lib/theme';
-import { SHEET_PANEL_VARIANTS } from '../lib/motion';
 
 interface HabitDetailSheetProps {
   habit: Habit | null;
@@ -37,8 +35,6 @@ interface HabitDetailSheetProps {
   onSaveNote: (habitId: string, isoDate: string, text: string) => void;
 }
 
-const HEATMAP_WEEKDAY_LABELS = ['Пн', '', 'Ср', '', 'Пт', '', 'Вс'];
-
 export function HabitDetailSheet({
   habit,
   completions,
@@ -54,9 +50,9 @@ export function HabitDetailSheet({
   onSaveNote,
 }: HabitDetailSheetProps) {
   const [noteDraft, setNoteDraft] = useState('');
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const savedTimerRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
 
   const habitId = habit?.id ?? null;
   const existingNote = habitId ? (notes[habitId]?.[selectedDate] ?? '') : '';
@@ -64,351 +60,217 @@ export function HabitDetailSheet({
   useEffect(() => {
     setNoteDraft(existingNote);
     setConfirmDelete(false);
-    setSavedNotice(false);
+    setSaved(false);
   }, [habitId, selectedDate]);
 
   useEffect(() => {
     return () => {
-      if (savedTimerRef.current !== null) {
-        window.clearTimeout(savedTimerRef.current);
-      }
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
   }, []);
 
-  useEffect(() => {
-    if (!habit) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [habit]);
+  if (!habit) return null;
 
-  const handleNoteChange = (value: string) => {
-    if (!habit) return;
-    setNoteDraft(value);
-    onSaveNote(habit.id, selectedDate, value);
-    setSavedNotice(true);
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current);
-    }
-    savedTimerRef.current = window.setTimeout(() => setSavedNotice(false), 2000);
+  const Icon = HABIT_ICON_COMPONENTS[habit.icon];
+  const color = HABIT_COLORS[habit.color];
+  const ink = isDark ? color.darkInk : color.ink;
+  const bg = isDark ? color.darkSoftBg : color.softBg;
+
+  const currentStreak = getCurrentStreak(habit, completions, todayIso, 365, freezes);
+  const longestStreak = getLongestStreak(habit, completions, todayIso, freezes);
+  const rate30 = getCompletionRate(habit, completions, todayIso, 30);
+  const totalDays = getTotalCompletedDays(habit, completions);
+  const heatmap = getHabitHeatmapData(habit, completions, todayIso, 12, freezes);
+
+  const handleNote = (val: string) => {
+    setNoteDraft(val);
+    onSaveNote(habit.id, selectedDate, val);
+    setSaved(true);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setSaved(false), 1800);
   };
 
   return (
-    <AnimatePresence>
-      {habit && (
-        <div
-          className="fixed inset-0 z-40 flex justify-end"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="detail-sheet-title"
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/45 backdrop-blur-[3px]"
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true">
+      <div
+        className="backdrop-enter fixed inset-0 bg-black/60"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="sheet-enter safe-top safe-bottom relative z-10 flex h-full w-full max-w-[420px] flex-col border-l border-[var(--border)] bg-[var(--bg-surface)]">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: bg, color: ink }}
+            >
+              <Icon size={20} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-[18px] font-semibold">{habit.name}</h2>
+              <p className="truncate text-[12.5px] text-[var(--text-secondary)]">
+                {TIME_OF_DAY_LABELS[habit.timeOfDay]} / {formatScheduleLabelRu(habit.scheduleDays)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
             onClick={onClose}
-            aria-hidden="true"
-          />
-
-          <motion.div
-            variants={SHEET_PANEL_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="liquid-glass-elevated relative z-10 flex h-full w-full max-w-[460px] flex-col overflow-hidden"
+            aria-label="Закрыть"
+            className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
           >
-            {(() => {
-              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
-              const color = HABIT_COLORS[habit.color];
-              const accentInk = isDark ? color.darkInk : color.ink;
-              const softBg = isDark ? color.darkSoftBg : color.softBg;
-
-              const currentStreak = getCurrentStreak(habit, completions, todayIso, 365, freezes);
-              const longestStreak = getLongestStreak(habit, completions, todayIso, freezes);
-              const rate30 = getCompletionRate(habit, completions, todayIso, 30);
-              const totalDays = getTotalCompletedDays(habit, completions);
-              const heatmap = getHabitHeatmapData(habit, completions, todayIso, 12, freezes);
-
-              return (
-                <>
-                  {/* Header */}
-                  <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] px-6 py-5">
-                    <div className="flex min-w-0 items-start gap-3.5">
-                      <span
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-                        style={{ backgroundColor: softBg, color: accentInk }}
-                        aria-hidden="true"
-                      >
-                        <Icon size={22} weight="regular" />
-                      </span>
-                      <div className="min-w-0">
-                        <h2
-                          id="detail-sheet-title"
-                          className="truncate text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]"
-                        >
-                          {habit.name}
-                        </h2>
-                        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                          {habit.kind === 'counter'
-                            ? `Цель: ${habit.target} ${habit.unit || 'раз'} · `
-                            : ''}
-                          {TIME_OF_DAY_LABELS[habit.timeOfDay]} /{' '}
-                          {formatScheduleLabelRu(habit.scheduleDays)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={onClose}
-                      aria-label="Закрыть панель"
-                      className="hover-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <X size={18} weight="bold" />
-                    </motion.button>
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-                    {habit.description && (
-                      <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                        {habit.description}
-                      </p>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-2xl bg-[var(--bg-subtle)]/65 p-4">
-                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-                          <Fire size={14} weight="fill" className="text-[#F59E0B]" aria-hidden="true" />
-                          Текущая серия
-                        </div>
-                        <p className="tabular-nums mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
-                          {currentStreak}
-                          <span className="ml-1 text-[13px] font-normal text-[var(--text-secondary)]">
-                            дн.
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-[var(--bg-subtle)]/65 p-4">
-                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
-                          <Trophy size={14} weight="fill" className="text-[var(--accent)]" aria-hidden="true" />
-                          Рекорд
-                        </div>
-                        <p className="tabular-nums mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
-                          {longestStreak}
-                          <span className="ml-1 text-[13px] font-normal text-[var(--text-secondary)]">
-                            дн.
-                          </span>
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-[var(--bg-subtle)]/65 p-4">
-                        <div className="text-[12px] text-[var(--text-secondary)]">За 30 дней</div>
-                        <p className="tabular-nums mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
-                          {rate30}%
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl bg-[var(--bg-subtle)]/65 p-4">
-                        <div className="text-[12px] text-[var(--text-secondary)]">Всего закрыто</div>
-                        <p className="tabular-nums mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
-                          {totalDays}
-                          <span className="ml-1 text-[13px] font-normal text-[var(--text-secondary)]">
-                            дн.
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="mb-3 flex items-center justify-between">
-                        <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                          Активность за 12 недель
-                        </h3>
-                        <span className="text-[12px] text-[var(--text-secondary)]">
-                          до {formatShortDayRu(todayIso)}
-                        </span>
-                      </div>
-
-                      <div className="rounded-2xl border border-[var(--border-hairline)] p-4">
-                        <div className="heatmap-scroll flex gap-2 overflow-x-auto pb-1">
-                          <div className="grid grid-rows-7 gap-1.5 pr-1 text-[10px] text-[var(--text-tertiary)]">
-                            {HEATMAP_WEEKDAY_LABELS.map((label, idx) => (
-                              <span key={idx} className="flex h-[18px] items-center leading-none">
-                                {label}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex gap-1.5">
-                            {heatmap.map((col, colIdx) => (
-                              <div key={colIdx} className="grid grid-rows-7 gap-1.5">
-                                {col.map((cell) => {
-                                  const isFuture = cell.isoDate > todayIso;
-                                  const cellBg = isFuture
-                                    ? 'transparent'
-                                    : cell.frozen
-                                      ? 'var(--frost)'
-                                      : cell.level === 4
-                                        ? color.swatch
-                                        : cell.level >= 1
-                                          ? softBg
-                                          : 'var(--ring-track)';
-                                  return (
-                                    <span
-                                      key={cell.isoDate}
-                                      title={
-                                        isFuture
-                                          ? formatShortDayRu(cell.isoDate)
-                                          : cell.frozen
-                                            ? `${formatShortDayRu(cell.isoDate)}: заморозка`
-                                            : `${formatShortDayRu(cell.isoDate)}: ${Math.round(cell.ratio * 100)}%`
-                                      }
-                                      className="h-[18px] w-[18px] rounded-[5px]"
-                                      style={{
-                                        backgroundColor: cellBg,
-                                        border:
-                                          cell.level >= 1 && cell.level < 4 && !cell.frozen
-                                            ? `1px solid ${color.swatch}66`
-                                            : isFuture
-                                              ? '1px dashed var(--border-hairline)'
-                                              : 'none',
-                                      }}
-                                    />
-                                  );
-                                })}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="habit-note-input"
-                          className="text-[14px] font-semibold text-[var(--text-primary)]"
-                        >
-                          Заметка на {formatShortDayRu(selectedDate)}
-                        </label>
-                        <AnimatePresence>
-                          {savedNotice && (
-                            <motion.span
-                              initial={{ opacity: 0, y: 2 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0 }}
-                              className="flex items-center gap-1 text-[12px] font-medium text-[var(--success-text)]"
-                            >
-                              <Check size={12} weight="bold" aria-hidden="true" />
-                              Сохранено
-                            </motion.span>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                      <textarea
-                        id="habit-note-input"
-                        value={noteDraft}
-                        onChange={(e) => handleNoteChange(e.target.value)}
-                        rows={3}
-                        maxLength={500}
-                        placeholder="Как прошёл день, что помогло или помешало..."
-                        className="w-full resize-none rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-3 text-[14px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none"
-                      />
-                      <p className="mt-1.5 text-[12px] text-[var(--text-tertiary)]">
-                        {formatHeaderDateRu(selectedDate)} · хранится только в этом браузере
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Footer */}
-                  <div className="border-t border-[var(--border-hairline)] px-6 py-4">
-                    {confirmDelete ? (
-                      <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--danger-soft)] px-4 py-3">
-                        <span className="text-[13px] font-medium text-[var(--danger)]">
-                          Удалить вместе с историей?
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDelete(false)}
-                            className="pressable rounded-full px-3 py-1.5 text-[12.5px] font-medium text-[var(--text-primary)] hover:bg-black/10 dark:hover:bg-white/10"
-                          >
-                            Отмена
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDelete(habit.id);
-                              onClose();
-                            }}
-                            className="pressable rounded-full bg-[var(--danger)] px-3.5 py-1.5 text-[12.5px] font-medium text-white"
-                          >
-                            Удалить
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => {
-                              onClose();
-                              onEdit(habit);
-                            }}
-                            className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)]"
-                          >
-                            <PencilSimple size={15} aria-hidden="true" />
-                            Изменить
-                          </motion.button>
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => {
-                              onArchive(habit.id, !habit.archived);
-                              onClose();
-                            }}
-                            className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium text-[var(--text-primary)]"
-                          >
-                            {habit.archived ? (
-                              <>
-                                <ArrowCounterClockwise size={15} aria-hidden="true" />
-                                Вернуть
-                              </>
-                            ) : (
-                              <>
-                                <Archive size={15} aria-hidden="true" />
-                                В архив
-                              </>
-                            )}
-                          </motion.button>
-                        </div>
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => setConfirmDelete(true)}
-                          aria-label="Удалить привычку"
-                          className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-                        >
-                          <Trash size={16} />
-                        </motion.button>
-                      </div>
-                    )}
-                  </div>
-                </>
-              );
-            })()}
-          </motion.div>
+            <X size={18} weight="bold" />
+          </button>
         </div>
-      )}
-    </AnimatePresence>
+
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          {habit.description && (
+            <p className="text-[14px] text-[var(--text-secondary)]">{habit.description}</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
+              <div className="flex items-center gap-1 text-[12px] text-[var(--text-secondary)]">
+                <Fire size={13} weight="fill" className="text-[#F59E0B]" />
+                Серия
+              </div>
+              <p className="tabular-nums mt-1 text-[22px] font-semibold">{currentStreak} дн.</p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
+              <div className="flex items-center gap-1 text-[12px] text-[var(--text-secondary)]">
+                <Trophy size={13} weight="fill" className="text-[var(--accent)]" />
+                Рекорд
+              </div>
+              <p className="tabular-nums mt-1 text-[22px] font-semibold">{longestStreak} дн.</p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
+              <div className="text-[12px] text-[var(--text-secondary)]">За 30 дней</div>
+              <p className="tabular-nums mt-1 text-[22px] font-semibold">{rate30}%</p>
+            </div>
+            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
+              <div className="text-[12px] text-[var(--text-secondary)]">Всего</div>
+              <p className="tabular-nums mt-1 text-[22px] font-semibold">{totalDays} дн.</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="mb-2.5 text-[13.5px] font-semibold">Последние 12 недель</h3>
+            <div className="overflow-x-auto rounded-xl border border-[var(--border)] p-3">
+              <div className="flex gap-1.5">
+                {heatmap.map((col, ci) => (
+                  <div key={ci} className="grid grid-rows-7 gap-1.5">
+                    {col.map((cell) => {
+                      const future = cell.isoDate > todayIso;
+                      return (
+                        <span
+                          key={cell.isoDate}
+                          className="h-4 w-4 rounded-[3px]"
+                          style={{
+                            backgroundColor: future
+                              ? 'transparent'
+                              : cell.frozen
+                                ? 'var(--frost)'
+                                : cell.level === 4
+                                  ? color.swatch
+                                  : cell.level >= 1
+                                    ? bg
+                                    : 'var(--ring-track)',
+                            border: future ? '1px dashed var(--border)' : 'none',
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="detail-note" className="text-[13.5px] font-semibold">
+                Заметка на {formatShortDayRu(selectedDate)}
+              </label>
+              {saved && (
+                <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--success)]">
+                  <Check size={12} weight="bold" />
+                  Сохранено
+                </span>
+              )}
+            </div>
+            <textarea
+              id="detail-note"
+              value={noteDraft}
+              onChange={(e) => handleNote(e.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="Короткая заметка о дне..."
+              className="w-full resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none"
+            />
+            <p className="mt-1 text-[11.5px] text-[var(--text-tertiary)]">
+              {formatHeaderDateRu(selectedDate)}
+            </p>
+          </div>
+        </div>
+
+        <div className="border-t border-[var(--border)] px-5 py-3.5">
+          {confirmDelete ? (
+            <div className="flex items-center justify-between rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5">
+              <span className="text-[13px] font-medium text-[var(--danger)]">Удалить привычку?</span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setConfirmDelete(false)} className="text-[12.5px]">
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDelete(habit.id);
+                    onClose();
+                  }}
+                  className="rounded-full bg-[var(--danger)] px-3 py-1 text-[12.5px] font-medium text-white"
+                >
+                  Удалить
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEdit(habit);
+                  }}
+                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium"
+                >
+                  <PencilSimple size={15} />
+                  Изменить
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onArchive(habit.id, !habit.archived);
+                    onClose();
+                  }}
+                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium"
+                >
+                  {habit.archived ? <ArrowCounterClockwise size={15} /> : <Archive size={15} />}
+                  {habit.archived ? 'Вернуть' : 'Архив'}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                aria-label="Удалить"
+                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              >
+                <Trash size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

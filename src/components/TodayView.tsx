@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { CaretDown, CaretLeft, CaretRight, Plus, Snowflake } from '@phosphor-icons/react';
+import type { CompletionMap, FreezeMap, Habit, TimeOfDay } from '../types/habit';
 import {
-  CaretDown,
-  Plus,
-  Smiley,
-  SmileyBlank,
-  SmileyMeh,
-  SmileySad,
-  SmileyWink,
-  Sparkle,
-} from '@phosphor-icons/react';
-import type { CompletionMap, FreezeMap, Habit, MoodLevel, MoodMap, TimeOfDay } from '../types/habit';
-import { isScheduledOnDate } from '../lib/analytics';
-import { SPRING_CALM, SPRING_SNAPPY } from '../lib/motion';
-import { ActivityHero } from './ActivityHero';
+  addDays,
+  formatHeaderDateRu,
+  formatWeekdayShortRu,
+  getWeekDaysMondayStart,
+  parseISODate,
+} from '../lib/dates';
+import {
+  getDaySummary,
+  getRemainingFreezesThisWeek,
+  isDayFrozen,
+  isScheduledOnDate,
+} from '../lib/analytics';
 import { HabitRow } from './HabitRow';
 
 type FilterValue = 'all' | TimeOfDay;
@@ -21,7 +21,6 @@ type FilterValue = 'all' | TimeOfDay;
 interface TodayViewProps {
   habits: Habit[];
   completions: CompletionMap;
-  moods: MoodMap;
   freezes: FreezeMap;
   selectedDate: string;
   todayIso: string;
@@ -29,35 +28,22 @@ interface TodayViewProps {
   onSelectDate: (iso: string) => void;
   onToggleHabit: (habitId: string) => void;
   onStepHabit: (habitId: string, delta: number) => void;
-  onSetMood: (level: MoodLevel | null) => void;
   onToggleFreeze: (iso: string) => void;
   onOpenDetail: (habitId: string) => void;
-  onStartFocus: (habitId: string) => void;
   onNewHabit: () => void;
-  onLoadDemo: () => void;
-  layoutScope?: string;
 }
 
-const FILTERS: { value: FilterValue; label: string }[] = [
-  { value: 'all', label: 'Все' },
-  { value: 'morning', label: 'Утро' },
-  { value: 'afternoon', label: 'День' },
-  { value: 'evening', label: 'Вечер' },
-  { value: 'anytime', label: 'В любое время' },
-];
-
-const MOOD_OPTIONS: { level: MoodLevel; label: string; Icon: typeof Smiley; color: string }[] = [
-  { level: 1, label: 'Тяжело', Icon: SmileySad, color: '#FF5B57' },
-  { level: 2, label: 'Устало', Icon: SmileyBlank, color: '#F59E0B' },
-  { level: 3, label: 'Ровно', Icon: SmileyMeh, color: '#939AA8' },
-  { level: 4, label: 'Хорошо', Icon: Smiley, color: '#4C9AFF' },
-  { level: 5, label: 'Отлично', Icon: SmileyWink, color: '#34D399' },
-];
+const FILTER_LABELS: Record<FilterValue, string> = {
+  all: 'Все',
+  morning: 'Утро',
+  afternoon: 'День',
+  evening: 'Вечер',
+  anytime: 'Любое время',
+};
 
 export function TodayView({
   habits,
   completions,
-  moods,
   freezes,
   selectedDate,
   todayIso,
@@ -65,282 +51,275 @@ export function TodayView({
   onSelectDate,
   onToggleHabit,
   onStepHabit,
-  onSetMood,
   onToggleFreeze,
   onOpenDetail,
-  onStartFocus,
   onNewHabit,
-  onLoadDemo,
-  layoutScope = 'app',
 }: TodayViewProps) {
   const [filter, setFilter] = useState<FilterValue>('all');
   const [showUnscheduled, setShowUnscheduled] = useState(false);
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
-  const selectedMood = moods[selectedDate] ?? null;
+  const summary = getDaySummary(habits, completions, selectedDate);
+  const weekDays = getWeekDaysMondayStart(selectedDate);
+  const isToday = selectedDate === todayIso;
+  const isFuture = selectedDate > todayIso;
+  const frozenToday = isDayFrozen(freezes, selectedDate);
+  const remainingFreezes = getRemainingFreezesThisWeek(freezes, selectedDate);
 
   const { scheduled, unscheduled } = useMemo(() => {
     const s: Habit[] = [];
     const u: Habit[] = [];
     for (const h of activeHabits) {
-      if (isScheduledOnDate(h, selectedDate)) {
-        s.push(h);
-      } else {
-        u.push(h);
-      }
+      if (isScheduledOnDate(h, selectedDate)) s.push(h);
+      else u.push(h);
     }
     return { scheduled: s, unscheduled: u };
   }, [activeHabits, selectedDate]);
+
+  const timeGroups = useMemo(() => {
+    const set = new Set<TimeOfDay>(scheduled.map((h) => h.timeOfDay));
+    return Array.from(set);
+  }, [scheduled]);
 
   const filteredScheduled = useMemo(() => {
     if (filter === 'all') return scheduled;
     return scheduled.filter((h) => h.timeOfDay === filter);
   }, [scheduled, filter]);
 
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      <ActivityHero
-        habits={habits}
-        completions={completions}
-        freezes={freezes}
-        selectedDate={selectedDate}
-        todayIso={todayIso}
-        onSelectDate={onSelectDate}
-        onToggleFreeze={onToggleFreeze}
-        layoutScope={layoutScope}
-      />
+  const heading = isToday
+    ? 'Сегодня'
+    : selectedDate === addDays(todayIso, -1)
+      ? 'Вчера'
+      : selectedDate === addDays(todayIso, 1)
+        ? 'Завтра'
+        : formatWeekdayShortRu(selectedDate);
 
-      {/* Compact Daily Mood Check-in */}
-      <section
-        aria-label="Настроение дня"
-        className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-[22px] px-4 py-3.5 sm:px-5"
-      >
-        <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            Как вы себя чувствуете
-          </h2>
-          <p className="text-[12px] text-[var(--text-secondary)]">
-            {selectedMood
-              ? `Выбрано: ${MOOD_OPTIONS.find((m) => m.level === selectedMood)?.label}`
-              : 'Отметьте состояние для аналитики ритма'}
+  return (
+    <div className="view-enter space-y-4">
+      {/* Compact Day Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] md:text-[30px]">
+              {heading}
+            </h1>
+            {!isToday && (
+              <button
+                type="button"
+                onClick={() => onSelectDate(todayIso)}
+                className="pressable rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--accent)]"
+              >
+                Сегодня
+              </button>
+            )}
+          </div>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
+            {formatHeaderDateRu(selectedDate)}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5" role="group" aria-label="Уровень настроения">
-          {MOOD_OPTIONS.map(({ level, label, Icon, color }) => {
-            const active = selectedMood === level;
+        <div className="flex items-center gap-2">
+          {!isFuture && activeHabits.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onToggleFreeze(selectedDate)}
+              aria-pressed={frozenToday}
+              title={
+                frozenToday
+                  ? 'Снять заморозку дня'
+                  : `Заморозить день (осталось ${remainingFreezes}/1 на неделе)`
+              }
+              className={`pressable flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium ${
+                frozenToday
+                  ? 'bg-[var(--frost-soft)] text-[var(--frost)]'
+                  : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <Snowflake size={13} weight={frozenToday ? 'fill' : 'regular'} aria-hidden="true" />
+              <span className="hidden sm:inline">{frozenToday ? 'Заморожен' : 'Заморозка'}</span>
+            </button>
+          )}
+          <span
+            className={`tabular-nums rounded-full px-3 py-1 text-[13px] font-semibold ${
+              summary.percentage >= 100 && summary.scheduledCount > 0
+                ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+            }`}
+          >
+            {summary.completedCount}/{summary.scheduledCount}
+          </span>
+        </div>
+      </div>
+
+      {/* Compact 7-day Strip */}
+      <div className="card flex items-center gap-1 rounded-2xl p-1.5">
+        <button
+          type="button"
+          onClick={() => onSelectDate(addDays(selectedDate, -7))}
+          aria-label="Предыдущая неделя"
+          className="pressable hover-bg flex h-9 w-7 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)]"
+        >
+          <CaretLeft size={15} weight="bold" />
+        </button>
+
+        <div className="grid flex-1 grid-cols-7 gap-1">
+          {weekDays.map((iso) => {
+            const num = parseISODate(iso).getDate();
+            const ds = getDaySummary(habits, completions, iso);
+            const selected = iso === selectedDate;
+            const current = iso === todayIso;
+            const frozen = isDayFrozen(freezes, iso);
+            const doneAll = ds.scheduledCount > 0 && ds.completedCount === ds.scheduledCount;
+
             return (
-              <motion.button
-                key={level}
+              <button
+                key={iso}
                 type="button"
-                whileTap={{ scale: 0.9 }}
-                onClick={() => onSetMood(active ? null : level)}
-                aria-pressed={active}
-                aria-label={label}
-                title={label}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10"
-                style={{
-                  backgroundColor: active ? `${color}22` : 'var(--bg-subtle)',
-                  color: active ? color : 'var(--text-secondary)',
-                }}
+                onClick={() => onSelectDate(iso)}
+                aria-pressed={selected}
+                aria-label={`${formatHeaderDateRu(iso)}: ${ds.completedCount} из ${ds.scheduledCount}`}
+                className={`pressable flex flex-col items-center gap-1 rounded-xl py-1.5 ${
+                  selected
+                    ? 'bg-[var(--accent)] text-white'
+                    : current
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover-bg'
+                }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId={`${layoutScope}-mood-ring`}
-                    transition={SPRING_SNAPPY}
-                    className="pointer-events-none absolute inset-0 rounded-full"
-                    style={{ boxShadow: `inset 0 0 0 1.5px ${color}80` }}
-                  />
-                )}
-                <Icon size={20} weight={active ? 'fill' : 'regular'} />
-              </motion.button>
+                <span className="text-[10.5px] font-medium opacity-85">
+                  {formatWeekdayShortRu(iso)}
+                </span>
+                <span className="tabular-nums text-[13px] font-semibold leading-none">{num}</span>
+                <span
+                  className="h-1 w-1 rounded-full"
+                  style={{
+                    backgroundColor: selected
+                      ? doneAll || frozen
+                        ? '#ffffff'
+                        : 'rgba(255,255,255,0.35)'
+                      : frozen
+                        ? 'var(--frost)'
+                        : doneAll
+                          ? 'var(--success-fill)'
+                          : ds.progressRatio > 0
+                            ? 'var(--accent)'
+                            : 'transparent',
+                  }}
+                />
+              </button>
             );
           })}
         </div>
-      </section>
 
-      {activeHabits.length === 0 ? (
-        <section className="surface-card flex flex-col items-center rounded-[26px] px-6 py-14 text-center">
-          <span
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]"
-            aria-hidden="true"
-          >
-            <Sparkle size={24} weight="regular" />
-          </span>
-          <h2 className="mt-4 text-[19px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-            Пока ни одной привычки
-          </h2>
-          <p className="mt-1.5 max-w-[360px] text-[14px] leading-relaxed text-[var(--text-secondary)]">
-            Начните с одной простой цели на каждый день или загрузите пример с историей, чтобы
-            сразу посмотреть графики.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={onNewHabit}
-              className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-[14px] font-medium text-white hover:bg-[var(--accent-hover)]"
-            >
-              <Plus size={16} weight="bold" aria-hidden="true" />
-              Создать привычку
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={onLoadDemo}
-              className="hover-surface h-10 rounded-full bg-[var(--bg-subtle)] px-5 text-[14px] font-medium text-[var(--text-primary)]"
-            >
-              Загрузить демо-данные
-            </motion.button>
-          </div>
-        </section>
-      ) : (
-        <>
-          <section className="surface-card rounded-[26px] p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                Список на день
-              </h2>
+        <button
+          type="button"
+          onClick={() => onSelectDate(addDays(selectedDate, 7))}
+          aria-label="Следующая неделя"
+          className="pressable hover-bg flex h-9 w-7 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)]"
+        >
+          <CaretRight size={15} weight="bold" />
+        </button>
+      </div>
 
-              <div
-                className="flex flex-wrap items-center gap-1"
-                role="tablist"
-                aria-label="Фильтр по времени суток"
-              >
-                {FILTERS.map((item) => {
-                  const active = filter === item.value;
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setFilter(item.value)}
-                      className={`relative rounded-full px-3 py-1 text-[12.5px] font-medium whitespace-nowrap transition-colors ${
-                        active
-                          ? 'text-[var(--bg-canvas)]'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId={`${layoutScope}-filter-pill`}
-                          transition={SPRING_SNAPPY}
-                          className="absolute inset-0 rounded-full bg-[var(--text-primary)]"
-                        />
-                      )}
-                      <span className="relative z-10">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <AnimatePresence mode="wait">
-              {filteredScheduled.length === 0 ? (
-                <motion.div
-                  key="empty"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={SPRING_CALM}
-                  className="rounded-2xl bg-[var(--bg-subtle)]/50 px-5 py-8 text-center"
-                >
-                  <p className="text-[14px] text-[var(--text-secondary)]">
-                    {filter === 'all'
-                      ? 'На этот день привычки не запланированы.'
-                      : 'В выбранное время привычек нет.'}
-                  </p>
-                  {filter !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setFilter('all')}
-                      className="pressable mt-2.5 text-[13px] font-medium text-[var(--accent)]"
-                    >
-                      Показать все привычки
-                    </button>
-                  )}
-                </motion.div>
-              ) : (
-                <motion.div
-                  key={filter}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-1"
-                >
-                  {filteredScheduled.map((habit) => (
-                    <HabitRow
-                      key={habit.id}
-                      habit={habit}
-                      completions={completions}
-                      freezes={freezes}
-                      selectedDate={selectedDate}
-                      todayIso={todayIso}
-                      isDark={isDark}
-                      onToggle={onToggleHabit}
-                      onStep={onStepHabit}
-                      onOpenDetail={onOpenDetail}
-                      onStartFocus={onStartFocus}
-                    />
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </section>
-
-          {unscheduled.length > 0 && (
-            <section className="surface-card rounded-[22px] px-4 py-3 sm:px-5">
+      {/* Filters (only shown when habits span multiple times of day) */}
+      {timeGroups.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Время суток">
+          {(['all', ...timeGroups] as FilterValue[]).map((value) => {
+            const active = filter === value;
+            return (
               <button
+                key={value}
                 type="button"
-                onClick={() => setShowUnscheduled((v) => !v)}
-                aria-expanded={showUnscheduled}
-                className="flex w-full items-center justify-between py-1 text-left"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(value)}
+                className={`pressable rounded-full px-3 py-1 text-[12.5px] font-medium ${
+                  active
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                }`}
               >
-                <span className="text-[13.5px] font-medium text-[var(--text-secondary)]">
-                  Не запланированы на этот день ({unscheduled.length})
-                </span>
-                <motion.span
-                  animate={{ rotate: showUnscheduled ? 180 : 0 }}
-                  transition={SPRING_SNAPPY}
-                  className="text-[var(--text-secondary)]"
-                  aria-hidden="true"
-                >
-                  <CaretDown size={15} weight="bold" />
-                </motion.span>
+                {FILTER_LABELS[value]}
               </button>
+            );
+          })}
+        </div>
+      )}
 
-              <AnimatePresence initial={false}>
-                {showUnscheduled && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={SPRING_CALM}
-                    className="mt-2 space-y-1 border-t border-[var(--border-hairline)] pt-2"
-                  >
-                    {unscheduled.map((habit) => (
-                      <HabitRow
-                        key={habit.id}
-                        habit={habit}
-                        completions={completions}
-                        freezes={freezes}
-                        selectedDate={selectedDate}
-                        todayIso={todayIso}
-                        isDark={isDark}
-                        onToggle={onToggleHabit}
-                        onStep={onStepHabit}
-                        onOpenDetail={onOpenDetail}
-                        onStartFocus={onStartFocus}
-                      />
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </section>
+      {/* Habits list — immediately above the fold! */}
+      {activeHabits.length === 0 ? (
+        <div className="card flex flex-col items-center rounded-2xl px-6 py-12 text-center">
+          <h2 className="text-[18px] font-semibold">Список пока пуст</h2>
+          <p className="mt-1.5 max-w-[300px] text-[14px] text-[var(--text-secondary)]">
+            Добавьте первую привычку — она сразу появится здесь.
+          </p>
+          <button
+            type="button"
+            onClick={onNewHabit}
+            className="pressable mt-5 flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-[14px] font-semibold text-white"
+          >
+            <Plus size={16} weight="bold" aria-hidden="true" />
+            Новая привычка
+          </button>
+        </div>
+      ) : filteredScheduled.length === 0 ? (
+        <div className="card rounded-2xl px-5 py-8 text-center text-[14px] text-[var(--text-secondary)]">
+          На этот день привычки не запланированы.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filteredScheduled.map((habit) => (
+            <HabitRow
+              key={habit.id}
+              habit={habit}
+              completions={completions}
+              freezes={freezes}
+              selectedDate={selectedDate}
+              todayIso={todayIso}
+              isDark={isDark}
+              onToggle={onToggleHabit}
+              onStep={onStepHabit}
+              onOpenDetail={onOpenDetail}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Collapsible unscheduled */}
+      {unscheduled.length > 0 && (
+        <div className="card rounded-2xl px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setShowUnscheduled((v) => !v)}
+            aria-expanded={showUnscheduled}
+            className="flex w-full items-center justify-between text-[13.5px] font-medium text-[var(--text-secondary)]"
+          >
+            <span>Другие дни ({unscheduled.length})</span>
+            <CaretDown
+              size={15}
+              weight="bold"
+              className={`transition-transform duration-150 ${showUnscheduled ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {showUnscheduled && (
+            <div className="mt-3 space-y-2">
+              {unscheduled.map((habit) => (
+                <HabitRow
+                  key={habit.id}
+                  habit={habit}
+                  completions={completions}
+                  freezes={freezes}
+                  selectedDate={selectedDate}
+                  todayIso={todayIso}
+                  isDark={isDark}
+                  onToggle={onToggleHabit}
+                  onStep={onStepHabit}
+                  onOpenDetail={onOpenDetail}
+                />
+              ))}
+            </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import {
   Archive,
   ArrowCircleDown,
@@ -7,14 +6,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowsClockwise,
-  Database,
   DownloadSimple,
-  Keyboard,
+  Moon,
   PencilSimple,
-  Plus,
   SpeakerHigh,
   SpeakerSlash,
-  StackPlus,
+  Sun,
   Trash,
   UploadSimple,
 } from '@phosphor-icons/react';
@@ -28,47 +25,36 @@ import { HABIT_COLORS, HABIT_ICON_COMPONENTS, TIME_OF_DAY_LABELS } from '../lib/
 interface ManageHabitsViewProps {
   state: AppState;
   isDark: boolean;
+  onToggleTheme: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  onNewHabit: () => void;
   onEditHabit: (habit: Habit) => void;
   onArchiveHabit: (habitId: string, archived: boolean) => void;
   onDeleteHabit: (habitId: string) => void;
   onReorderHabit: (habitId: string, direction: 'up' | 'down') => void;
   onAddPack: (pack: HabitPack) => number;
   onImport: (rawJson: string) => { ok: boolean; message: string };
-  onLoadDemo: () => void;
   onResetAll: () => void;
   updater: ReturnType<typeof useAppUpdater>;
 }
 
-const SHORTCUTS = [
-  { key: 'N', label: 'Создать новую привычку' },
-  { key: '1 / 2 / 3 / 4', label: 'Переключить вкладки' },
-  { key: '← / →', label: 'Сместить выбранный день' },
-  { key: 'T', label: 'Вернуться к сегодня' },
-  { key: 'D', label: 'Светлая / тёмная тема' },
-  { key: 'Esc', label: 'Закрыть окно или панель' },
-];
-
 export function ManageHabitsView({
   state,
   isDark,
+  onToggleTheme,
   soundEnabled,
   onToggleSound,
-  onNewHabit,
   onEditHabit,
   onArchiveHabit,
   onDeleteHabit,
   onReorderHabit,
   onAddPack,
   onImport,
-  onLoadDemo,
   onResetAll,
   updater,
 }: ManageHabitsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [dataFeedback, setDataFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [dataMsg, setDataMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const activeHabits = state.habits.filter((h) => !h.archived);
@@ -85,7 +71,7 @@ export function ManageHabitsView({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setDataFeedback({ ok: true, message: 'Резервная копия сохранена в формате JSON.' });
+    setDataMsg({ ok: true, text: 'Резервная копия JSON сохранена.' });
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -93,460 +79,326 @@ export function ManageHabitsView({
     if (!file) return;
     try {
       const text = await file.text();
-      const result = onImport(text);
-      setDataFeedback(result);
+      const res = onImport(text);
+      setDataMsg({ ok: res.ok, text: res.message });
     } catch {
-      setDataFeedback({ ok: false, message: 'Не удалось прочитать выбранный файл.' });
+      setDataMsg({ ok: false, text: 'Не удалось прочитать файл.' });
     } finally {
       event.target.value = '';
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
-            Привычки
-          </h1>
-          <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
-            Порядок, готовые наборы, архив и локальные резервные копии
-          </p>
-        </div>
-
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          onClick={onNewHabit}
-          className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-[13.5px] font-medium text-white hover:bg-[var(--accent-hover)]"
-        >
-          <Plus size={16} weight="bold" aria-hidden="true" />
-          Добавить привычку
-        </motion.button>
+    <div className="view-enter space-y-4">
+      <div>
+        <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Настройки</h1>
+        <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+          Привычки, оформление, обновления и резервные копии
+        </p>
       </div>
 
-      {/* Curated Starter Packs */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
-        <div className="flex items-center gap-2">
-          <StackPlus size={18} className="text-[var(--accent)]" aria-hidden="true" />
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-            Готовые наборы
-          </h2>
-        </div>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          Подключите продуманную связку привычек в один клик — дубликаты автоматически пропускаются
-        </p>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {HABIT_PACKS.map((pack) => {
-            const Icon = HABIT_ICON_COMPONENTS[pack.icon];
-            const color = HABIT_COLORS[pack.accent];
-            const accentInk = isDark ? color.darkInk : color.ink;
-            const softBg = isDark ? color.darkSoftBg : color.softBg;
-            return (
-              <div
-                key={pack.id}
-                className="flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/35 p-4"
-              >
-                <span
-                  className="flex h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ backgroundColor: softBg, color: accentInk }}
-                  aria-hidden="true"
-                >
-                  <Icon size={18} weight="fill" />
-                </span>
-                <h3 className="mt-3 text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  {pack.title}
-                </h3>
-                <p className="mt-1 text-[12.5px] leading-snug text-[var(--text-secondary)]">
-                  {pack.subtitle}
-                </p>
-                <ul className="mt-3 flex-1 space-y-1 text-[12px] text-[var(--text-tertiary)]">
-                  {pack.habits.map((h) => (
-                    <li key={h.name} className="truncate">
-                      · {h.name}
-                    </li>
-                  ))}
-                </ul>
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => onAddPack(pack)}
-                  className="hover-surface mt-4 h-9 w-full rounded-full bg-[var(--bg-elevated)] text-[12.5px] font-medium text-[var(--text-primary)] ring-1 ring-[var(--border-hairline)]"
-                >
-                  Добавить набор
-                </motion.button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Active habits */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
-        <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-          Активные ({activeHabits.length})
-        </h2>
-
-        {activeHabits.length === 0 ? (
-          <p className="mt-4 text-[14px] text-[var(--text-secondary)]">
-            Список активных привычек пуст.
-          </p>
-        ) : (
-          <div className="mt-3 divide-y divide-[var(--border-hairline)]">
-            {activeHabits.map((habit, idx) => {
-              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
-              const color = HABIT_COLORS[habit.color];
-              const accentInk = isDark ? color.darkInk : color.ink;
-              const softBg = isDark ? color.darkSoftBg : color.softBg;
-
-              return (
-                <div
-                  key={habit.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                      style={{ backgroundColor: softBg, color: accentInk }}
-                      aria-hidden="true"
-                    >
-                      <Icon size={19} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[15px] font-medium text-[var(--text-primary)]">
-                        {habit.name}
-                      </p>
-                      <p className="truncate text-[12.5px] text-[var(--text-secondary)]">
-                        {habit.kind === 'counter'
-                          ? `${habit.target} ${habit.unit || 'раз'} · `
-                          : ''}
-                        {TIME_OF_DAY_LABELS[habit.timeOfDay]} /{' '}
-                        {formatScheduleLabelRu(habit.scheduleDays)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => onReorderHabit(habit.id, 'up')}
-                      disabled={idx === 0}
-                      aria-label={`Поднять «${habit.name}» выше`}
-                      className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30"
-                    >
-                      <ArrowUp size={15} />
-                    </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => onReorderHabit(habit.id, 'down')}
-                      disabled={idx === activeHabits.length - 1}
-                      aria-label={`Опустить «${habit.name}» ниже`}
-                      className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30"
-                    >
-                      <ArrowDown size={15} />
-                    </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => onEditHabit(habit)}
-                      aria-label={`Редактировать «${habit.name}»`}
-                      className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <PencilSimple size={15} />
-                    </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => onArchiveHabit(habit.id, true)}
-                      aria-label={`Архивировать «${habit.name}»`}
-                      title="В архив"
-                      className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <Archive size={15} />
-                    </motion.button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Archived habits */}
-      {archivedHabits.length > 0 && (
-        <section className="surface-card rounded-[26px] p-5 sm:p-6">
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-            Архив ({archivedHabits.length})
-          </h2>
-          <div className="mt-3 divide-y divide-[var(--border-hairline)]">
-            {archivedHabits.map((habit) => {
-              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
-              return (
-                <div
-                  key={habit.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 opacity-80"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                      aria-hidden="true"
-                    >
-                      <Icon size={17} />
-                    </span>
-                    <span className="truncate text-[14.5px] font-medium text-[var(--text-primary)]">
-                      {habit.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => onArchiveHabit(habit.id, false)}
-                      className="hover-surface flex h-8 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-[12.5px] font-medium text-[var(--text-primary)]"
-                    >
-                      <ArrowCounterClockwise size={14} aria-hidden="true" />
-                      Восстановить
-                    </motion.button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => onDeleteHabit(habit.id)}
-                      aria-label={`Удалить «${habit.name}» навсегда`}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--danger-soft)]"
-                    >
-                      <Trash size={15} />
-                    </motion.button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Updates */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
+      <section className="card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]"
-              aria-hidden="true"
-            >
-              <ArrowCircleDown size={21} weight="fill" />
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <ArrowCircleDown size={20} weight="fill" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                Обновления приложения
-              </h2>
+              <h2 className="text-[15px] font-semibold">Обновления</h2>
               <p className="text-[12.5px] text-[var(--text-secondary)]">
-                Текущая версия: v{updater.currentVersion}
+                Версия v{updater.currentVersion}
                 {updater.updateAvailable ? ` · доступна ${updater.updateAvailable.release.tagName}` : ''}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2">
             {updater.updateAvailable && (
-              <motion.button
+              <button
                 type="button"
                 disabled={updater.downloading}
-                whileTap={{ scale: 0.94 }}
                 onClick={() => void updater.installUpdate()}
-                className="h-9 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-70"
+                className="pressable h-9 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-white disabled:opacity-70"
               >
                 {updater.downloading
                   ? updater.progress && updater.progress.percent >= 0
-                    ? `Скачивание ${updater.progress.percent}%`
+                    ? `${updater.progress.percent}%`
                     : 'Загрузка...'
                   : updater.canAutoInstall
-                    ? 'Обновить сейчас'
+                    ? 'Обновить'
                     : 'Скачать'}
-              </motion.button>
+              </button>
             )}
-            <motion.button
+            <button
               type="button"
               disabled={updater.checking}
-              whileTap={{ scale: 0.94 }}
               onClick={() => void updater.checkForUpdates(true)}
-              className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)] disabled:opacity-60"
+              className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium"
             >
               <ArrowsClockwise
                 size={15}
                 className={updater.checking ? 'animate-spin' : ''}
                 aria-hidden="true"
               />
-              <span>{updater.checking ? 'Проверка...' : 'Проверить обновления'}</span>
-            </motion.button>
+              <span>{updater.checking ? 'Проверка...' : 'Проверить'}</span>
+            </button>
           </div>
         </div>
-
         {(updater.statusText || updater.lastCheckMessage) && (
-          <p role="status" className="mt-3 text-[13px] text-[var(--text-secondary)]">
+          <p role="status" className="mt-2.5 text-[12.5px] text-[var(--text-secondary)]">
             {updater.statusText ?? updater.lastCheckMessage}
           </p>
         )}
       </section>
 
-      {/* Data, Sound & Shortcuts */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="surface-card rounded-[26px] p-5 sm:p-6">
-          <div className="flex items-center gap-2">
-            <Database size={18} className="text-[var(--accent)]" aria-hidden="true" />
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-              Данные и ощущения
-            </h2>
+      {/* Appearance & Sound */}
+      <section className="card divide-y divide-[var(--border)] rounded-2xl px-4 sm:px-5">
+        <div className="flex items-center justify-between py-3.5">
+          <div className="flex items-center gap-2.5 text-[14.5px] font-medium">
+            {isDark ? <Moon size={18} /> : <Sun size={18} />}
+            <span>Тёмная тема</span>
           </div>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-            Все отметки, настроение и заметки хранятся локально. Сервера и аккаунтов нет — при
-            необходимости сохраните резервную копию в JSON.
-          </p>
-
-          <div className="mt-4 flex items-center justify-between rounded-2xl bg-[var(--bg-subtle)]/55 px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              {soundEnabled ? (
-                <SpeakerHigh size={17} className="text-[var(--accent)]" aria-hidden="true" />
-              ) : (
-                <SpeakerSlash size={17} className="text-[var(--text-tertiary)]" aria-hidden="true" />
-              )}
-              <span className="text-[13.5px] font-medium text-[var(--text-primary)]">
-                Тихие звуковые отклики
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={soundEnabled}
-              onClick={onToggleSound}
-              className={`relative h-6 w-11 rounded-full transition-colors ${
-                soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
-              }`}
-            >
-              <motion.span
-                animate={{ x: soundEnabled ? 22 : 2 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                className="absolute top-0.5 left-0 h-5 w-5 rounded-full bg-white shadow-sm"
-              />
-            </button>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={handleExport}
-              className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)]"
-            >
-              <DownloadSimple size={15} aria-hidden="true" />
-              Экспорт JSON
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => fileInputRef.current?.click()}
-              className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)]"
-            >
-              <UploadSimple size={15} aria-hidden="true" />
-              Импорт JSON
-            </motion.button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleFileChange}
-              className="sr-only"
-              tabIndex={-1}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isDark}
+            onClick={onToggleTheme}
+            className={`relative h-6 w-11 rounded-full transition-colors ${
+              isDark ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className="absolute top-0.5 left-0 h-5 w-5 rounded-full bg-white transition-transform duration-150"
+              style={{ transform: isDark ? 'translateX(22px)' : 'translateX(2px)' }}
             />
+          </button>
+        </div>
 
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={onLoadDemo}
-              className="hover-surface h-9 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)]"
-            >
-              Загрузить демо
-            </motion.button>
+        <div className="flex items-center justify-between py-3.5">
+          <div className="flex items-center gap-2.5 text-[14.5px] font-medium">
+            {soundEnabled ? <SpeakerHigh size={18} /> : <SpeakerSlash size={18} />}
+            <span>Звуковые отклики</span>
           </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={soundEnabled}
+            onClick={onToggleSound}
+            className={`relative h-6 w-11 rounded-full transition-colors ${
+              soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className="absolute top-0.5 left-0 h-5 w-5 rounded-full bg-white transition-transform duration-150"
+              style={{ transform: soundEnabled ? 'translateX(22px)' : 'translateX(2px)' }}
+            />
+          </button>
+        </div>
+      </section>
 
-          <div className="mt-3">
-            {confirmReset ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--danger-soft)] px-4 py-2.5">
-                <span className="text-[13px] font-medium text-[var(--danger)]">
-                  Очистить все привычки и историю?
-                </span>
-                <div className="flex items-center gap-2">
+      {/* Active Habits */}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-[15px] font-semibold">Мои привычки ({activeHabits.length})</h2>
+        {activeHabits.length === 0 ? (
+          <p className="mt-3 text-[13.5px] text-[var(--text-secondary)]">
+            Пока пусто — добавьте привычку или подключите готовый набор ниже.
+          </p>
+        ) : (
+          <div className="mt-2 divide-y divide-[var(--border)]">
+            {activeHabits.map((habit, idx) => {
+              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
+              const color = HABIT_COLORS[habit.color];
+              const ink = isDark ? color.darkInk : color.ink;
+              const bg = isDark ? color.darkSoftBg : color.softBg;
+              return (
+                <div key={habit.id} className="flex items-center justify-between gap-2 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                      style={{ backgroundColor: bg, color: ink }}
+                      aria-hidden="true"
+                    >
+                      <Icon size={17} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[14.5px] font-medium">{habit.name}</p>
+                      <p className="truncate text-[12px] text-[var(--text-secondary)]">
+                        {TIME_OF_DAY_LABELS[habit.timeOfDay]} / {formatScheduleLabelRu(habit.scheduleDays)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onReorderHabit(habit.id, 'up')}
+                      disabled={idx === 0}
+                      aria-label="Выше"
+                      className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] disabled:opacity-30"
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onReorderHabit(habit.id, 'down')}
+                      disabled={idx === activeHabits.length - 1}
+                      aria-label="Ниже"
+                      className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] disabled:opacity-30"
+                    >
+                      <ArrowDown size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEditHabit(habit)}
+                      aria-label="Изменить"
+                      className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
+                    >
+                      <PencilSimple size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onArchiveHabit(habit.id, true)}
+                      aria-label="В архив"
+                      className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
+                    >
+                      <Archive size={15} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Optional Starter Packs */}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-[15px] font-semibold">Готовые наборы</h2>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+          {HABIT_PACKS.map((pack) => (
+            <div key={pack.id} className="flex flex-col rounded-xl border border-[var(--border)] p-3.5">
+              <h3 className="text-[14px] font-semibold">{pack.title}</h3>
+              <p className="mt-0.5 flex-1 text-[12px] text-[var(--text-secondary)]">{pack.subtitle}</p>
+              <button
+                type="button"
+                onClick={() => onAddPack(pack)}
+                className="pressable hover-bg mt-3 h-8 w-full rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-medium"
+              >
+                Добавить
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Archived */}
+      {archivedHabits.length > 0 && (
+        <section className="card rounded-2xl p-4 sm:p-5">
+          <h2 className="text-[15px] font-semibold">Архив ({archivedHabits.length})</h2>
+          <div className="mt-2 divide-y divide-[var(--border)]">
+            {archivedHabits.map((h) => (
+              <div key={h.id} className="flex items-center justify-between gap-2 py-2.5">
+                <span className="truncate text-[14px] text-[var(--text-secondary)]">{h.name}</span>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="pressable rounded-full px-3 py-1 text-[12.5px] font-medium text-[var(--text-primary)]"
+                    onClick={() => onArchiveHabit(h.id, false)}
+                    className="pressable hover-bg flex h-8 items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-3 text-[12px] font-medium"
                   >
-                    Отмена
+                    <ArrowCounterClockwise size={13} />
+                    Вернуть
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      onResetAll();
-                      setConfirmReset(false);
-                      setDataFeedback({
-                        ok: true,
-                        message: 'Данные очищены. Можно начать с чистого листа.',
-                      });
-                    }}
-                    className="pressable rounded-full bg-[var(--danger)] px-3.5 py-1 text-[12.5px] font-medium text-white"
+                    onClick={() => onDeleteHabit(h.id)}
+                    aria-label="Удалить навсегда"
+                    className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--danger-soft)]"
                   >
-                    Очистить
+                    <Trash size={15} />
                   </button>
                 </div>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="pressable text-[13px] font-medium text-[var(--danger)] hover:underline"
-              >
-                Начать с чистого листа
-              </button>
-            )}
-          </div>
-
-          {dataFeedback && (
-            <p
-              role="status"
-              className={`mt-3 text-[13px] font-medium ${
-                dataFeedback.ok ? 'text-[var(--success-text)]' : 'text-[var(--danger)]'
-              }`}
-            >
-              {dataFeedback.message}
-            </p>
-          )}
-        </section>
-
-        {/* Keyboard shortcuts */}
-        <section className="surface-card rounded-[26px] p-5 sm:p-6">
-          <div className="flex items-center gap-2">
-            <Keyboard size={18} className="text-[var(--accent)]" aria-hidden="true" />
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-              Горячие клавиши
-            </h2>
-          </div>
-
-          <dl className="mt-4 divide-y divide-[var(--border-hairline)]">
-            {SHORTCUTS.map((s) => (
-              <div key={s.key} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-                <dt className="text-[var(--text-secondary)]">{s.label}</dt>
-                <dd className="shrink-0">
-                  <kbd className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-0.5 font-sans text-[12px] font-medium text-[var(--text-primary)]">
-                    {s.key}
-                  </kbd>
-                </dd>
-              </div>
             ))}
-          </dl>
+          </div>
         </section>
-      </div>
+      )}
+
+      {/* Backup & Reset */}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-[15px] font-semibold">Данные</h2>
+        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+          Всё хранится локально на устройстве — без серверов и аккаунтов.
+        </p>
+        <div className="mt-3.5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium"
+          >
+            <DownloadSimple size={15} />
+            Экспорт JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium"
+          >
+            <UploadSimple size={15} />
+            Импорт JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChange}
+            className="sr-only"
+          />
+        </div>
+
+        <div className="mt-3">
+          {confirmReset ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5">
+              <span className="text-[13px] font-medium text-[var(--danger)]">
+                Сбросить все привычки и историю?
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="text-[12.5px] font-medium"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetAll();
+                    setConfirmReset(false);
+                  }}
+                  className="rounded-full bg-[var(--danger)] px-3 py-1 text-[12.5px] font-medium text-white"
+                >
+                  Сбросить
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="text-[13px] font-medium text-[var(--danger)] hover:underline"
+            >
+              Начать с чистого листа
+            </button>
+          )}
+        </div>
+
+        {dataMsg && (
+          <p className={`mt-2.5 text-[12.5px] font-medium ${dataMsg.ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+            {dataMsg.text}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

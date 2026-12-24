@@ -1,7 +1,7 @@
 {
   "name": "cadence-habits",
   "private": true,
-  "version": "2.1.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,6 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@phosphor-icons/react": "^2.1.10",
-    "motion": "^15.0.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

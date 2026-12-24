@@ -1,16 +1,25 @@
 import { useState } from 'react';
-import { motion } from 'motion/react';
 import {
   CalendarCheck,
   Fire,
   Lightning,
   Medal,
   Smiley,
-  Snowflake,
+  SmileyBlank,
+  SmileyMeh,
+  SmileySad,
+  SmileyWink,
   Target,
   Trophy,
 } from '@phosphor-icons/react';
-import type { CompletionMap, FreezeMap, Habit, HeatmapCell, Milestone, MoodMap } from '../types/habit';
+import type {
+  CompletionMap,
+  FreezeMap,
+  Habit,
+  HeatmapCell,
+  MoodLevel,
+  MoodMap,
+} from '../types/habit';
 import {
   getActiveHabits,
   getAverageRate,
@@ -23,39 +32,32 @@ import {
   getMoodInsights,
   getTotalCheckinsAllHabits,
 } from '../lib/analytics';
-import { formatMonthShortRu, formatShortDayRu, formatStreakRu, getLastNDays } from '../lib/dates';
+import { formatMonthShortRu, formatShortDayRu, formatStreakRu } from '../lib/dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
-import { EASE_OUT_CALM, SPRING_CALM } from '../lib/motion';
-import { AnimatedNumber } from './AnimatedNumber';
 
 interface InsightsViewProps {
   habits: Habit[];
   completions: CompletionMap;
   moods: MoodMap;
   freezes: FreezeMap;
+  selectedDate: string;
   todayIso: string;
   isDark: boolean;
+  onSetMood: (level: MoodLevel | null) => void;
   onOpenDetail: (habitId: string) => void;
 }
 
 const WEEKDAY_AXIS = ['Пн', '', 'Ср', '', 'Пт', '', 'Вс'];
 
-const MILESTONE_ICONS = {
-  Fire,
-  CalendarCheck,
-  Trophy,
-  Target,
-  Medal,
-  Lightning,
-};
+const MILESTONE_ICONS = { Fire, CalendarCheck, Trophy, Target, Medal, Lightning };
 
-const MOOD_COLORS: Record<number, string> = {
-  1: '#FF5B57',
-  2: '#F59E0B',
-  3: '#939AA8',
-  4: '#4C9AFF',
-  5: '#34D399',
-};
+const MOOD_OPTIONS: { level: MoodLevel; label: string; Icon: typeof Smiley; color: string }[] = [
+  { level: 1, label: 'Тяжело', Icon: SmileySad, color: '#FF453A' },
+  { level: 2, label: 'Устало', Icon: SmileyBlank, color: '#F59E0B' },
+  { level: 3, label: 'Ровно', Icon: SmileyMeh, color: '#8E8E93' },
+  { level: 4, label: 'Хорошо', Icon: Smiley, color: '#0A84FF' },
+  { level: 5, label: 'Отлично', Icon: SmileyWink, color: '#30D158' },
+];
 
 function getHeatColor(
   level: HeatmapCell['level'],
@@ -64,18 +66,18 @@ function getHeatColor(
   frozen?: boolean
 ): string {
   if (isFuture) return 'transparent';
-  if (frozen) return isDark ? 'rgba(86, 204, 242, 0.55)' : 'rgba(14, 165, 233, 0.55)';
+  if (frozen) return isDark ? 'rgba(100, 210, 255, 0.55)' : 'rgba(2, 132, 199, 0.5)';
   if (level === 0) return 'var(--ring-track)';
   if (isDark) {
-    if (level === 1) return 'rgba(52, 211, 153, 0.24)';
-    if (level === 2) return 'rgba(52, 211, 153, 0.45)';
-    if (level === 3) return 'rgba(52, 211, 153, 0.72)';
-    return '#34D399';
+    if (level === 1) return 'rgba(48, 209, 88, 0.25)';
+    if (level === 2) return 'rgba(48, 209, 88, 0.48)';
+    if (level === 3) return 'rgba(48, 209, 88, 0.72)';
+    return '#30D158';
   }
-  if (level === 1) return 'rgba(34, 197, 94, 0.22)';
-  if (level === 2) return 'rgba(34, 197, 94, 0.45)';
-  if (level === 3) return 'rgba(34, 197, 94, 0.72)';
-  return '#16A34A';
+  if (level === 1) return 'rgba(36, 138, 61, 0.2)';
+  if (level === 2) return 'rgba(36, 138, 61, 0.42)';
+  if (level === 3) return 'rgba(36, 138, 61, 0.68)';
+  return '#248A3D';
 }
 
 export function InsightsView({
@@ -83,12 +85,13 @@ export function InsightsView({
   completions,
   moods,
   freezes,
+  selectedDate,
   todayIso,
   isDark,
+  onSetMood,
   onOpenDetail,
 }: InsightsViewProps) {
   const [hoveredCell, setHoveredCell] = useState<HeatmapCell | null>(null);
-  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
 
   const active = getActiveHabits(habits);
   const avg7 = getAverageRate(habits, completions, todayIso, 7);
@@ -98,8 +101,8 @@ export function InsightsView({
   const heatmap = getHeatmapData(habits, completions, todayIso, 16, freezes);
   const momentum = getDailyMomentum(habits, completions, todayIso, 14, freezes);
   const moodInsights = getMoodInsights(habits, completions, moods, todayIso, 30);
-  const recentMoodDays = getLastNDays(todayIso, 14);
-  const milestones: Milestone[] = getMilestones(habits, completions, todayIso, freezes);
+  const milestones = getMilestones(habits, completions, todayIso, freezes);
+  const currentMood = moods[selectedDate] ?? null;
 
   const habitStats = active
     .map((habit) => ({
@@ -110,178 +113,124 @@ export function InsightsView({
     .sort((a, b) => b.rate30 - a.rate30);
 
   return (
-    <div className="space-y-5">
+    <div className="view-enter space-y-4">
       <div>
-        <h1 className="text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[32px]">
-          Аналитика
-        </h1>
-        <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
-          Ритм, регулярность, настроение и динамика за последние недели
+        <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Прогресс</h1>
+        <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+          Статистика строится только по вашим реальным отметкам
         </p>
       </div>
 
       {/* 4 KPI tiles */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4" aria-label="Ключевые показатели">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: 'За 7 дней', value: avg7, suffix: '%' },
-          { label: 'За 30 дней', value: avg30, suffix: '%' },
-          { label: 'Лучшая серия', value: bestStreak, suffix: ' дн.' },
-          { label: 'Всего отметок', value: totalCheckins, suffix: '' },
-        ].map((kpi, idx) => (
-          <motion.div
-            key={kpi.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...SPRING_CALM, delay: idx * 0.045 }}
-            className="surface-card rounded-[22px] p-4 sm:p-5"
-          >
-            <p className="text-[12.5px] text-[var(--text-secondary)]">{kpi.label}</p>
-            <p className="mt-1 text-[26px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
-              <AnimatedNumber value={kpi.value} suffix={kpi.suffix} />
+          { label: 'За 7 дней', value: `${avg7}%` },
+          { label: 'За 30 дней', value: `${avg30}%` },
+          { label: 'Лучшая серия', value: `${bestStreak} дн.` },
+          { label: 'Всего отметок', value: String(totalCheckins) },
+        ].map((kpi) => (
+          <div key={kpi.label} className="card rounded-2xl p-4">
+            <p className="text-[12px] text-[var(--text-secondary)]">{kpi.label}</p>
+            <p className="tabular-nums mt-1 text-[24px] font-semibold tracking-[-0.025em]">
+              {kpi.value}
             </p>
-          </motion.div>
+          </div>
         ))}
-      </section>
+      </div>
 
-      {/* Mood & Rhythm Insight */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"
-              aria-hidden="true"
-            >
-              <Smiley size={19} weight="fill" />
-            </span>
-            <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-                Настроение и ритм
-              </h2>
-              <p className="text-[12.5px] text-[var(--text-secondary)]">
-                {moodInsights.recordedDays === 0
-                  ? 'Отмечайте настроение на вкладке «Сегодня», чтобы увидеть связь'
-                  : `Записано дней за месяц: ${moodInsights.recordedDays}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-[13px]">
-            <div className="text-right">
-              <span className="block text-[11.5px] text-[var(--text-secondary)]">Хороший день</span>
-              <span className="tabular-nums font-semibold text-[var(--success-text)]">
-                {moodInsights.highMoodRate !== null ? `${moodInsights.highMoodRate}%` : '—'}
-              </span>
-            </div>
-            <div className="h-7 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
-            <div className="text-right">
-              <span className="block text-[11.5px] text-[var(--text-secondary)]">Спокойный / усталый</span>
-              <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {moodInsights.lowMoodRate !== null ? `${moodInsights.lowMoodRate}%` : '—'}
-              </span>
-            </div>
-          </div>
+      {/* Daily Mood Check-in */}
+      <section className="card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+        <div>
+          <h2 className="text-[14.5px] font-semibold">Самочувствие сегодня</h2>
+          <p className="text-[12.5px] text-[var(--text-secondary)]">
+            {moodInsights.recordedDays > 0 && moodInsights.highMoodRate !== null
+              ? `В хорошие дни вы закрываете ${moodInsights.highMoodRate}% привычек`
+              : 'Отмечайте состояние для статистики'}
+          </p>
         </div>
-
-        <div className="mt-5 grid grid-cols-14 gap-1.5 sm:gap-2">
-          {recentMoodDays.map((iso) => {
-            const mood = moods[iso];
+        <div className="flex items-center gap-1.5">
+          {MOOD_OPTIONS.map(({ level, label, Icon, color }) => {
+            const selected = currentMood === level;
             return (
-              <div key={iso} className="flex flex-col items-center gap-1.5" title={`${formatShortDayRu(iso)}: ${mood ? `уровень ${mood}/5` : 'не отмечено'}`}>
-                <span
-                  className="h-5 w-full rounded-md transition-colors"
-                  style={{
-                    backgroundColor: mood ? MOOD_COLORS[mood] : 'var(--ring-track)',
-                    opacity: mood ? 0.9 : 0.6,
-                  }}
-                />
-                <span className="tabular-nums text-[9.5px] text-[var(--text-tertiary)]">
-                  {formatShortDayRu(iso).split(' ')[0]}
-                </span>
-              </div>
+              <button
+                key={level}
+                type="button"
+                aria-label={label}
+                aria-pressed={selected}
+                title={label}
+                onClick={() => onSetMood(selected ? null : level)}
+                className="pressable flex h-9 w-9 items-center justify-center rounded-full"
+                style={{
+                  backgroundColor: selected ? `${color}22` : 'var(--bg-subtle)',
+                  color: selected ? color : 'var(--text-secondary)',
+                  boxShadow: selected ? `inset 0 0 0 1.5px ${color}` : 'none',
+                }}
+              >
+                <Icon size={20} weight={selected ? 'fill' : 'regular'} />
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* 16-week contribution heatmap */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-            Тепловая карта за 16 недель
-          </h2>
-          <p className="min-h-[18px] text-[12.5px] text-[var(--text-secondary)]">
-            {hoveredCell && hoveredCell.isoDate <= todayIso ? (
-              <span className="tabular-nums">
-                {formatShortDayRu(hoveredCell.isoDate)}:{' '}
-                {hoveredCell.frozen
-                  ? 'замороженный день'
-                  : `${hoveredCell.completedCount} из ${hoveredCell.scheduledCount} (${Math.round(hoveredCell.ratio * 100)}%)`}
-              </span>
-            ) : (
-              'Наведите на клетку, чтобы увидеть детали'
-            )}
-          </p>
+      {/* 16-week heatmap */}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+          <h2 className="text-[15px] font-semibold">Активность за 16 недель</h2>
+          <span className="tabular-nums text-[12px] text-[var(--text-secondary)]">
+            {hoveredCell && hoveredCell.isoDate <= todayIso
+              ? `${formatShortDayRu(hoveredCell.isoDate)}: ${
+                  hoveredCell.frozen
+                    ? 'заморозка'
+                    : `${hoveredCell.completedCount}/${hoveredCell.scheduledCount}`
+                }`
+              : 'Наведите на клетку'}
+          </span>
         </div>
 
-        <div className="heatmap-scroll mt-5 overflow-x-auto pb-2">
-          <div className="inline-flex min-w-full flex-col gap-1.5">
-            <div className="flex pl-7">
+        <div className="mt-4 overflow-x-auto pb-1">
+          <div className="inline-flex flex-col gap-1">
+            <div className="flex pl-6">
               {heatmap.map((col, idx) => {
                 const firstDay = col[0].isoDate;
-                const prevFirstDay = idx > 0 ? heatmap[idx - 1][0].isoDate : null;
-                const showMonth =
-                  idx === 0 ||
-                  (prevFirstDay !== null &&
-                    formatMonthShortRu(firstDay) !== formatMonthShortRu(prevFirstDay));
+                const prev = idx > 0 ? heatmap[idx - 1][0].isoDate : null;
+                const show = !prev || formatMonthShortRu(firstDay) !== formatMonthShortRu(prev);
                 return (
                   <span
                     key={idx}
-                    className="mr-[6px] w-[20px] shrink-0 text-[10.5px] whitespace-nowrap text-[var(--text-tertiary)] sm:w-[22px]"
+                    className="mr-1.5 w-[18px] shrink-0 text-[10px] whitespace-nowrap text-[var(--text-tertiary)]"
                   >
-                    {showMonth ? formatMonthShortRu(firstDay) : ''}
+                    {show ? formatMonthShortRu(firstDay) : ''}
                   </span>
                 );
               })}
             </div>
-
             <div className="flex gap-1.5">
-              <div className="grid w-5 grid-rows-7 gap-[6px] pr-1 text-[10.5px] text-[var(--text-tertiary)]">
-                {WEEKDAY_AXIS.map((label, idx) => (
-                  <span key={idx} className="flex h-[20px] items-center leading-none sm:h-[22px]">
-                    {label}
+              <div className="grid w-5 grid-rows-7 gap-1.5 text-[10px] text-[var(--text-tertiary)]">
+                {WEEKDAY_AXIS.map((lbl, idx) => (
+                  <span key={idx} className="flex h-[18px] items-center">
+                    {lbl}
                   </span>
                 ))}
               </div>
-
-              <div className="flex gap-[6px]">
-                {heatmap.map((col, colIdx) => (
-                  <div key={colIdx} className="grid grid-rows-7 gap-[6px]">
+              <div className="flex gap-1.5">
+                {heatmap.map((col, ci) => (
+                  <div key={ci} className="grid grid-rows-7 gap-1.5">
                     {col.map((cell) => {
-                      const isFuture = cell.isoDate > todayIso;
+                      const future = cell.isoDate > todayIso;
                       return (
-                        <motion.button
+                        <button
                           key={cell.isoDate}
                           type="button"
-                          disabled={isFuture}
-                          whileHover={!isFuture ? { scale: 1.18 } : undefined}
-                          whileTap={!isFuture ? { scale: 0.94 } : undefined}
+                          disabled={future}
                           onMouseEnter={() => setHoveredCell(cell)}
                           onMouseLeave={() => setHoveredCell(null)}
                           onFocus={() => setHoveredCell(cell)}
-                          onBlur={() => setHoveredCell(null)}
-                          aria-label={
-                            isFuture
-                              ? `${formatShortDayRu(cell.isoDate)}: будущий день`
-                              : cell.frozen
-                                ? `${formatShortDayRu(cell.isoDate)}: замороженный день`
-                                : `${formatShortDayRu(cell.isoDate)}: выполнено ${cell.completedCount} из ${cell.scheduledCount}`
-                          }
-                          className={`h-[20px] w-[20px] rounded-[5px] sm:h-[22px] sm:w-[22px] ${
-                            isFuture ? 'cursor-default' : ''
-                          }`}
+                          aria-label={formatShortDayRu(cell.isoDate)}
+                          className="h-[18px] w-[18px] rounded-[4px]"
                           style={{
-                            backgroundColor: getHeatColor(cell.level, isFuture, isDark, cell.frozen),
-                            border: isFuture ? '1px dashed var(--border-hairline)' : 'none',
+                            backgroundColor: getHeatColor(cell.level, future, isDark, cell.frozen),
+                            border: future ? '1px dashed var(--border)' : 'none',
                           }}
                         />
                       );
@@ -292,218 +241,122 @@ export function InsightsView({
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-3 text-[11.5px] text-[var(--text-tertiary)]">
-          <span className="flex items-center gap-1">
-            <Snowflake size={12} weight="fill" className="text-[var(--frost)]" aria-hidden="true" />
-            Заморозка
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span>Меньше</span>
-            {([0, 1, 2, 3, 4] as const).map((lvl) => (
-              <span
-                key={lvl}
-                className="h-3 w-3 rounded-[3px]"
-                style={{ backgroundColor: getHeatColor(lvl, false, isDark) }}
-                aria-hidden="true"
-              />
-            ))}
-            <span>Больше</span>
-          </div>
+      {/* 14-day bars */}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <h2 className="text-[15px] font-semibold">Последние 14 дней</h2>
+        <div className="mt-4 flex h-[132px] items-end justify-between gap-1.5">
+          {momentum.map((pt, idx) => {
+            const h = pt.scheduledCount === 0 ? 4 : Math.max(6, pt.percentage);
+            return (
+              <div key={pt.isoDate} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <div className="flex w-full flex-1 items-end justify-center">
+                  <div
+                    className="w-full max-w-[18px] rounded-t"
+                    style={{
+                      height: `${h}%`,
+                      backgroundColor: pt.frozen
+                        ? 'var(--frost)'
+                        : pt.percentage >= 100 && pt.scheduledCount > 0
+                          ? 'var(--success-fill)'
+                          : pt.percentage === 0
+                            ? 'var(--ring-track)'
+                            : 'var(--accent)',
+                    }}
+                    title={`${pt.label}: ${pt.percentage}%`}
+                  />
+                </div>
+                <span className="tabular-nums h-3.5 text-[9.5px] leading-none text-[var(--text-tertiary)]">
+                  {idx % 2 === 1 || idx === momentum.length - 1 ? pt.label.split(' ')[0] : '\u00A0'}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
-      {/* 14-day momentum + per-habit consistency */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="surface-card rounded-[26px] p-5 sm:p-6">
-          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
-            <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-              Динамика за 14 дней
-            </h2>
-            <span className="tabular-nums text-[12.5px] text-[var(--text-secondary)]">
-              {hoveredBarIdx !== null
-                ? `${momentum[hoveredBarIdx].label}: ${momentum[hoveredBarIdx].percentage}%`
-                : 'Процент выполнения'}
-            </span>
-          </div>
-
-          <div className="mt-5 flex h-[176px] items-end justify-between gap-1.5">
-            {momentum.map((pt, idx) => {
-              const heightPct = pt.scheduledCount === 0 ? 4 : Math.max(6, pt.percentage);
-              const isHighlighted = hoveredBarIdx === idx;
-              const isFull = pt.percentage >= 100 && pt.scheduledCount > 0;
+      {/* Per-habit consistency */}
+      {habitStats.length > 0 && (
+        <section className="card rounded-2xl p-4 sm:p-5">
+          <h2 className="text-[15px] font-semibold">По привычкам (30 дней)</h2>
+          <div className="mt-3 space-y-3">
+            {habitStats.map(({ habit, rate30, streak }) => {
+              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
+              const color = HABIT_COLORS[habit.color];
+              const ink = isDark ? color.darkInk : color.ink;
+              const bg = isDark ? color.darkSoftBg : color.softBg;
               return (
                 <button
-                  key={pt.isoDate}
+                  key={habit.id}
                   type="button"
-                  onMouseEnter={() => setHoveredBarIdx(idx)}
-                  onMouseLeave={() => setHoveredBarIdx(null)}
-                  onFocus={() => setHoveredBarIdx(idx)}
-                  onBlur={() => setHoveredBarIdx(null)}
-                  aria-label={`${pt.label}: ${pt.percentage}% (${pt.completedCount} из ${pt.scheduledCount})`}
-                  className="group flex h-full flex-1 flex-col items-center justify-end gap-2"
+                  onClick={() => onOpenDetail(habit.id)}
+                  className="pressable hover-bg -mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 py-1.5 text-left"
                 >
-                  <div className="relative flex w-full flex-1 items-end justify-center">
-                    <motion.div
-                      initial={{ scaleY: 0.08, opacity: 0.4 }}
-                      animate={{
-                        scaleY: 1,
-                        opacity: hoveredBarIdx === null || isHighlighted ? 1 : 0.42,
-                      }}
-                      transition={{
-                        duration: 0.45,
-                        delay: idx * 0.025,
-                        ease: EASE_OUT_CALM,
-                      }}
-                      className="w-full max-w-[20px] rounded-t-md"
-                      style={{
-                        height: `${heightPct}%`,
-                        transformOrigin: 'bottom',
-                        backgroundColor: pt.frozen
-                          ? 'var(--frost)'
-                          : isFull
-                            ? 'var(--success)'
-                            : pt.percentage === 0
-                              ? 'var(--ring-track)'
-                              : 'var(--accent)',
-                      }}
-                    />
-                  </div>
-                  <span className="tabular-nums h-4 text-[10px] leading-4 text-[var(--text-tertiary)]">
-                    {idx % 2 === 1 || idx === momentum.length - 1 ? pt.label.split(' ')[0] : '\u00A0'}
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: bg, color: ink }}
+                    aria-hidden="true"
+                  >
+                    <Icon size={16} />
                   </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[14px] font-medium">{habit.name}</span>
+                      <span className="tabular-nums text-[12.5px] font-semibold">{rate30}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${rate30}%`, backgroundColor: color.swatch }}
+                      />
+                    </div>
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-tertiary)]">
+                      Серия: {formatStreakRu(streak)}
+                    </span>
+                  </div>
                 </button>
               );
             })}
           </div>
         </section>
-
-        <section className="surface-card rounded-[26px] p-5 sm:p-6">
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-            Регулярность по привычкам
-          </h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-            Доля закрытых дней за последние 30 дней
-          </p>
-
-          {habitStats.length === 0 ? (
-            <p className="mt-6 text-[14px] text-[var(--text-secondary)]">
-              Добавьте активные привычки, чтобы увидеть статистику.
-            </p>
-          ) : (
-            <div className="mt-4 space-y-3.5">
-              {habitStats.map(({ habit, rate30, streak }, idx) => {
-                const Icon = HABIT_ICON_COMPONENTS[habit.icon];
-                const color = HABIT_COLORS[habit.color];
-                const accentInk = isDark ? color.darkInk : color.ink;
-                const softBg = isDark ? color.darkSoftBg : color.softBg;
-                return (
-                  <motion.button
-                    key={habit.id}
-                    type="button"
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => onOpenDetail(habit.id)}
-                    className="hover-surface -mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors"
-                  >
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: softBg, color: accentInk }}
-                      aria-hidden="true"
-                    >
-                      <Icon size={16} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-medium text-[var(--text-primary)]">
-                          {habit.name}
-                        </span>
-                        <span className="tabular-nums shrink-0 text-[12.5px] font-semibold text-[var(--text-primary)]">
-                          {rate30}%
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-                        <motion.div
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: rate30 / 100 }}
-                          transition={{
-                            duration: 0.55,
-                            delay: idx * 0.04,
-                            ease: EASE_OUT_CALM,
-                          }}
-                          className="h-full w-full rounded-full"
-                          style={{
-                            transformOrigin: 'left',
-                            backgroundColor: color.swatch,
-                          }}
-                        />
-                      </div>
-                      <span className="mt-1 block text-[11px] text-[var(--text-tertiary)]">
-                        Серия: {formatStreakRu(streak)}
-                      </span>
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+      )}
 
       {/* Milestones */}
-      <section className="surface-card rounded-[26px] p-5 sm:p-6">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-            Достижения
-          </h2>
-          <span className="tabular-nums text-[12.5px] text-[var(--text-secondary)]">
-            {milestones.filter((m) => m.unlocked).length} из {milestones.length}
+      <section className="card rounded-2xl p-4 sm:p-5">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[15px] font-semibold">Достижения</h2>
+          <span className="tabular-nums text-[12px] text-[var(--text-secondary)]">
+            {milestones.filter((m) => m.unlocked).length} / {milestones.length}
           </span>
         </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
           {milestones.map((m) => {
             const Icon = MILESTONE_ICONS[m.icon];
             return (
               <div
                 key={m.id}
-                className={`flex flex-col rounded-2xl border p-4 ${
+                className={`flex items-center gap-3 rounded-xl border p-3 ${
                   m.unlocked
-                    ? 'border-[var(--accent)]/25 bg-[var(--accent-soft)]/45'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 opacity-80'
+                    ? 'border-[var(--accent)]/35 bg-[var(--accent-soft)]'
+                    : 'border-[var(--border)] bg-transparent opacity-70'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                      m.unlocked
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    <Icon size={18} weight={m.unlocked ? 'fill' : 'regular'} />
-                  </span>
-                  <span className="tabular-nums text-[12px] font-medium text-[var(--text-secondary)]">
-                    {m.targetLabel}
-                  </span>
-                </div>
-                <h3 className="mt-3 text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  {m.title}
-                </h3>
-                <p className="mt-1 text-[12.5px] leading-snug text-[var(--text-secondary)]">
-                  {m.description}
-                </p>
-                <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: m.progress }}
-                    transition={{ duration: 0.55, ease: EASE_OUT_CALM }}
-                    className="h-full w-full rounded-full"
-                    style={{
-                      transformOrigin: 'left',
-                      backgroundColor: m.unlocked ? 'var(--success)' : 'var(--accent)',
-                    }}
-                  />
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    m.unlocked ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <Icon size={17} weight={m.unlocked ? 'fill' : 'regular'} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[13.5px] font-semibold">{m.title}</span>
+                    <span className="tabular-nums text-[11.5px] text-[var(--text-secondary)]">
+                      {m.targetLabel}
+                    </span>
+                  </div>
+                  <p className="truncate text-[12px] text-[var(--text-secondary)]">{m.description}</p>
                 </div>
               </div>
             );
