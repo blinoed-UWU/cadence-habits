@@ -33,8 +33,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Install dependencies and build web bundle
         run: |
@@ -108,14 +115,19 @@ jobs:
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          rm -rf desktop/dist desktop/build
+          rm -rf desktop/dist desktop/build desktop/release
           cp -r dist desktop/dist
           cp -r build desktop/build
-          npm --prefix desktop install
-          npx --prefix desktop electron-builder --win nsis portable --config desktop/electron-builder.yml
+          (
+            cd desktop
+            npm install
+            npx electron-builder --win nsis portable --config electron-builder.yml --publish never
+          )
           mkdir -p artifacts
-          cp desktop/release/*setup*.exe "artifacts/Cadence-${TAG}-windows-setup.exe" 2>/dev/null || cp desktop/release/*nsis*.exe "artifacts/Cadence-${TAG}-windows-setup.exe" 2>/dev/null || true
-          cp desktop/release/*portable*.exe "artifacts/Cadence-${TAG}-windows-portable.exe" 2>/dev/null || true
+          SETUP=$(ls desktop/release/*setup*.exe 2>/dev/null | head -n 1)
+          PORTABLE=$(ls desktop/release/*portable*.exe 2>/dev/null | head -n 1)
+          cp "$SETUP" "artifacts/Cadence-${TAG}-windows-setup.exe"
+          cp "$PORTABLE" "artifacts/Cadence-${TAG}-windows-portable.exe"
           ls -lh desktop/release/ artifacts/
 
       - name: Upload Windows artifacts
@@ -145,11 +157,14 @@ jobs:
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          rm -rf desktop/dist desktop/build
+          rm -rf desktop/dist desktop/build desktop/release
           cp -r dist desktop/dist
           cp -r build desktop/build
-          npm --prefix desktop install
-          npx --prefix desktop electron-builder --linux AppImage deb --config desktop/electron-builder.yml
+          (
+            cd desktop
+            npm install
+            npx electron-builder --linux AppImage deb --config electron-builder.yml --publish never
+          )
           mkdir -p artifacts
           APPIMAGE=$(ls desktop/release/*.AppImage | head -n 1)
           DEB=$(ls desktop/release/*.deb | head -n 1)
