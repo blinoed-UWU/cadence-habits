@@ -1,20 +1,24 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#0B0C0F" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cadence" />
     <meta
       name="description"
-      content="Cadence — спокойный и точный трекер привычек в эстетике Apple. Серии, кольца прогресса, тепловая карта и приватное хранение в браузере."
+      content="Cadence — спокойный и точный трекер привычек в тёмной эстетике Apple. Android APK, Windows, Linux и интерактивная веб-версия."
     />
-    <title>Cadence — трекер привычек</title>
+    <title>Cadence — спокойный трекер привычек</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%230071E3' stroke-width='3.5' stroke-linecap='round' stroke-dasharray='62 20' transform='rotate(-90 16 16)'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='none' stroke='%2334C759' stroke-width='3.5' stroke-linecap='round' stroke-dasharray='36 12' transform='rotate(-90 16 16)'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0C0F'/%3E%3Ccircle cx='16' cy='16' r='10.5' fill='none' stroke='%234C9AFF' stroke-width='3' stroke-linecap='round' stroke-dasharray='50 18' transform='rotate(-90 16 16)'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%2334D399' stroke-width='2.8' stroke-linecap='round' stroke-dasharray='28 12' transform='rotate(-90 16 16)'/%3E%3C/svg%3E"
     />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -24,7 +28,7 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('cadence.theme.v1') || 'system';
+          var mode = localStorage.getItem('cadence.theme.v1') || 'dark';
           var isDark =
             mode === 'dark' ||
             (mode === 'system' &&
@@ -34,7 +38,9 @@
           } else {
             document.documentElement.classList.remove('dark');
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
       })();
     </script>
   </head>

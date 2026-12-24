@@ -1,0 +1,44 @@
+appId: app.cadence.habits
+productName: Cadence
+copyright: Copyright © 2026 blinoed-UWU
+directories:
+  output: release
+  buildResources: build
+files:
+  - main.cjs
+  - preload.cjs
+  - dist/**/*
+  - build/icon.png
+win:
+  icon: build/icon.ico
+  artifactName: Cadence-v${version}-windows-${ext}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Cadence-v${version}-windows-setup.exe
+portable:
+  artifactName: Cadence-v${version}-windows-portable.exe
+linux:
+  icon: build/icon.png
+  category: Utility
+  maintainer: blinoed-UWU <302750318+blinoed-UWU@users.noreply.github.com>
+  desktop:
+    entry:
+      Name: Cadence
+      Comment: Спокойный трекер привычек
+      Categories: Utility;
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: Cadence-v${version}-linux-${arch}.${ext}

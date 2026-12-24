@@ -1,0 +1,198 @@
+name: Release Cadence (Android, Windows, Linux)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v2.0.0)'
+        required: true
+        default: 'v2.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and build web bundle
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Sign and align APK
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED="cadence-aligned.apk"
+          OUT="Cadence-${TAG}-android.apk"
+          if [ ! -f "$UNSIGNED" ]; then
+            echo "Fallback: checking already-signed APK"
+            cp android/app/build/outputs/apk/release/*.apk "$OUT"
+          else
+            keytool -genkeypair -v \
+              -keystore cadence-release.keystore \
+              -storepass cadence2026 \
+              -keypass cadence2026 \
+              -alias cadence \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Cadence, O=blinoed-UWU, C=RU"
+            "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED" "$ALIGNED"
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks cadence-release.keystore \
+              --ks-pass pass:cadence2026 \
+              --key-pass pass:cadence2026 \
+              --out "$OUT" \
+              "$ALIGNED"
+            "$BUILD_TOOLS_DIR/apksigner" verify "$OUT"
+          fi
+          mkdir -p artifacts
+          mv "$OUT" artifacts/
+          ls -lh artifacts/
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: artifacts/*.apk
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare desktop workspace and build Windows EXE
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          rm -rf desktop/dist desktop/build
+          cp -r dist desktop/dist
+          cp -r build desktop/build
+          npm --prefix desktop install
+          npx --prefix desktop electron-builder --win nsis portable --config desktop/electron-builder.yml
+          mkdir -p artifacts
+          cp desktop/release/*setup*.exe "artifacts/Cadence-${TAG}-windows-setup.exe" 2>/dev/null || cp desktop/release/*nsis*.exe "artifacts/Cadence-${TAG}-windows-setup.exe" 2>/dev/null || true
+          cp desktop/release/*portable*.exe "artifacts/Cadence-${TAG}-windows-portable.exe" 2>/dev/null || true
+          ls -lh desktop/release/ artifacts/
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: artifacts/*.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare desktop workspace and build Linux packages
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          rm -rf desktop/dist desktop/build
+          cp -r dist desktop/dist
+          cp -r build desktop/build
+          npm --prefix desktop install
+          npx --prefix desktop electron-builder --linux AppImage deb --config desktop/electron-builder.yml
+          mkdir -p artifacts
+          APPIMAGE=$(ls desktop/release/*.AppImage | head -n 1)
+          DEB=$(ls desktop/release/*.deb | head -n 1)
+          cp "$APPIMAGE" "artifacts/Cadence-${TAG}-linux.AppImage"
+          cp "$DEB" "artifacts/Cadence-${TAG}-linux-amd64.deb"
+          ls -lh artifacts/
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: artifacts/*
+
+  publish-release:
+    needs: [build-android, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Cadence ${TAG}" \
+              --notes "### Cadence ${TAG}
+
+          - **Android:** \`.apk\` (подписанный релизный пакет, Android 8+)
+          - **Windows:** установщик NSIS (\`setup.exe\`) и portable (\`portable.exe\`, x64)
+          - **Linux:** \`.AppImage\` и \`.deb\` (x64)
+          - **Веб-версия:** https://blinoed-uwu.github.io/cadence-habits/"
+          fi

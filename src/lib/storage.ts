@@ -1,9 +1,12 @@
 import type {
   AppState,
   CompletionMap,
+  FreezeMap,
   Habit,
   HabitColor,
   HabitIconName,
+  MoodLevel,
+  MoodMap,
   NotesMap,
   ThemeMode,
   TimeOfDay,
@@ -109,26 +112,46 @@ export function createSeedState(todayIso: string): AppState {
     completions[habit.id] = {};
   }
 
-  // Deterministic 35-day history so rings, streaks, and heatmaps look natural on first load.
+  const moods: MoodMap = {};
+
+  // Deterministic 35-day history so rings, streaks, mood correlation, and heatmaps look natural on first load.
   for (let offset = 35; offset >= 1; offset -= 1) {
     const iso = addDays(todayIso, -offset);
     const weekday = getWeekdayIndex(iso);
 
+    let dayDone = 0;
+    let dayTotal = 0;
+
     for (const habit of habits) {
       if (!habit.scheduleDays.includes(weekday)) continue;
+      dayTotal += 1;
 
       const r = hashSeed(`${habit.id}:${iso}`);
-      // Keep the most recent 6 days consistent so active streaks feel encouraging.
       const rate = offset <= 6 ? 0.92 : habit.id === 'habit-english' ? 0.72 : 0.8;
 
       if (habit.kind === 'boolean') {
         if (r < rate) {
           completions[habit.id][iso] = 1;
+          dayDone += 1;
         }
       } else if (r < rate) {
         completions[habit.id][iso] = habit.target;
+        dayDone += 1;
       } else if (r < rate + 0.14) {
         completions[habit.id][iso] = Math.max(1, Math.floor(habit.target * (0.4 + (r - rate) * 3)));
+      }
+    }
+
+    // Correlate demo mood gently with completion rate for realistic insights.
+    if (offset <= 21 && dayTotal > 0) {
+      const ratio = dayDone / dayTotal;
+      const jitter = hashSeed(`mood:${iso}`);
+      if (ratio >= 0.85) {
+        moods[iso] = jitter > 0.45 ? 5 : 4;
+      } else if (ratio >= 0.6) {
+        moods[iso] = jitter > 0.4 ? 4 : 3;
+      } else {
+        moods[iso] = jitter > 0.55 ? 3 : 2;
       }
     }
   }
@@ -137,6 +160,12 @@ export function createSeedState(todayIso: string): AppState {
   completions['habit-mindful'][todayIso] = 1;
   completions['habit-water'][todayIso] = 5;
   completions['habit-reading'][todayIso] = 15;
+  moods[todayIso] = 4;
+
+  // One historical freeze from 9 days ago so users see the shield indicator on the heatmap.
+  const freezes: FreezeMap = {
+    [addDays(todayIso, -9)]: true,
+  };
 
   const notes: NotesMap = {
     'habit-run': {
@@ -148,19 +177,23 @@ export function createSeedState(todayIso: string): AppState {
   };
 
   return {
-    version: 1,
+    version: 2,
     habits,
     completions,
     notes,
+    moods,
+    freezes,
   };
 }
 
 export function createEmptyState(): AppState {
   return {
-    version: 1,
+    version: 2,
     habits: [],
     completions: {},
     notes: {},
+    moods: {},
+    freezes: {},
   };
 }
 
@@ -240,11 +273,37 @@ export function validateImportedState(raw: unknown): AppState | null {
     }
   }
 
+  const moods: MoodMap = {};
+  if (obj.moods && typeof obj.moods === 'object') {
+    for (const [iso, level] of Object.entries(obj.moods as Record<string, unknown>)) {
+      if (
+        isValidISODate(iso) &&
+        typeof level === 'number' &&
+        Number.isInteger(level) &&
+        level >= 1 &&
+        level <= 5
+      ) {
+        moods[iso] = level as MoodLevel;
+      }
+    }
+  }
+
+  const freezes: FreezeMap = {};
+  if (obj.freezes && typeof obj.freezes === 'object') {
+    for (const [iso, enabled] of Object.entries(obj.freezes as Record<string, unknown>)) {
+      if (isValidISODate(iso) && enabled === true) {
+        freezes[iso] = true;
+      }
+    }
+  }
+
   return {
-    version: 1,
+    version: 2,
     habits,
     completions,
     notes,
+    moods,
+    freezes,
   };
 }
 
@@ -280,7 +339,7 @@ export function loadThemeMode(): ThemeMode {
   } catch {
     // Ignore storage errors.
   }
-  return 'system';
+  return 'dark';
 }
 
 export function saveThemeMode(mode: ThemeMode): void {

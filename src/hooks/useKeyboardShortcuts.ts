@@ -48,8 +48,11 @@ export function useKeyboardShortcuts({
         onChangeTab('today');
       } else if (key === '2') {
         event.preventDefault();
-        onChangeTab('insights');
+        onChangeTab('focus');
       } else if (key === '3') {
+        event.preventDefault();
+        onChangeTab('insights');
+      } else if (key === '4') {
         event.preventDefault();
         onChangeTab('manage');
       } else if (event.key === 'ArrowLeft') {

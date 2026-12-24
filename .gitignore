@@ -8,3 +8,14 @@ dist-ssr
 coverage
 *.log
 *.tsbuildinfo
+
+desktop/node_modules
+desktop/dist
+desktop/build
+desktop/release
+artifacts
+release-assets
+*.keystore
+android/app/build
+android/build
+android/.gradle

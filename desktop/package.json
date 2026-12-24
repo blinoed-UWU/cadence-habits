@@ -1,0 +1,17 @@
+{
+  "name": "cadence-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Cadence — спокойный трекер привычек (Desktop)",
+  "main": "main.cjs",
+  "author": "blinoed-UWU",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:linux": "electron-builder --linux AppImage deb"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CompletionMap, Habit } from '../../types/habit';
+import type { CompletionMap, FreezeMap, Habit, MoodMap } from '../../types/habit';
 import {
   addDays,
   formatISODate,
@@ -14,6 +14,8 @@ import {
   getHabitProgressRatio,
   getHeatmapData,
   getLongestStreak,
+  getMoodInsights,
+  getRemainingFreezesThisWeek,
   isHabitCompletedOnDate,
 } from '../analytics';
 import { createSeedState, validateImportedState } from '../storage';
@@ -89,7 +91,6 @@ describe('analytics', () => {
       id: 'work',
       scheduleDays: [1, 2, 3, 4, 5],
     });
-    // Mon 2026-12-21, Fri 2026-12-18, Thu 2026-12-17
     const completions: CompletionMap = {
       work: {
         '2026-12-17': 1,
@@ -98,6 +99,25 @@ describe('analytics', () => {
       },
     };
     expect(getCurrentStreak(weekdayHabit, completions, '2026-12-21')).toBe(3);
+  });
+
+  it('preserves current and longest streaks across frozen days', () => {
+    const daily = makeHabit({ id: 'daily' });
+    const completions: CompletionMap = {
+      daily: {
+        '2026-12-20': 1,
+        '2026-12-21': 1,
+        // 2026-12-22 frozen!
+        '2026-12-23': 1,
+        '2026-12-24': 1,
+      },
+    };
+    const freezes: FreezeMap = { '2026-12-22': true };
+    expect(getCurrentStreak(daily, completions, '2026-12-24', 365, freezes)).toBe(4);
+    expect(getLongestStreak(daily, completions, '2026-12-24', freezes)).toBe(4);
+    expect(getCurrentStreak(daily, completions, '2026-12-24')).toBe(2);
+    expect(getRemainingFreezesThisWeek(freezes, '2026-12-24')).toBe(0);
+    expect(getRemainingFreezesThisWeek(freezes, '2026-12-14')).toBe(1);
   });
 
   it('grants grace day when today is scheduled and not completed yet', () => {
@@ -160,9 +180,28 @@ describe('analytics', () => {
     expect(getCompletionRate(daily, completions, '2026-12-24', 8)).toBe(50);
   });
 
+  it('computes mood correlation insights', () => {
+    const daily = makeHabit({ id: 'daily' });
+    const completions: CompletionMap = {
+      daily: {
+        '2026-12-24': 1,
+        '2026-12-23': 1,
+      },
+    };
+    const moods: MoodMap = {
+      '2026-12-24': 5,
+      '2026-12-23': 4,
+      '2026-12-22': 2,
+    };
+    const insights = getMoodInsights([daily], completions, moods, '2026-12-24', 10);
+    expect(insights.recordedDays).toBe(3);
+    expect(insights.highMoodRate).toBe(100);
+    expect(insights.lowMoodRate).toBe(0);
+  });
+
   it('builds aligned heatmap columns with 7 rows each', () => {
     const seed = createSeedState('2026-12-24');
-    const matrix = getHeatmapData(seed.habits, seed.completions, '2026-12-24', 16);
+    const matrix = getHeatmapData(seed.habits, seed.completions, '2026-12-24', 16, seed.freezes);
     expect(matrix).toHaveLength(16);
     expect(matrix[0]).toHaveLength(7);
     expect(matrix[15][6].isoDate > '2026-12-24').toBe(true);
@@ -171,11 +210,23 @@ describe('analytics', () => {
 });
 
 describe('storage validation', () => {
-  it('accepts valid seed state and rejects malformed payloads', () => {
+  it('accepts valid v2 seed state and backward-compatible v1 payloads', () => {
     const seed = createSeedState('2026-12-24');
     const validated = validateImportedState(seed);
     expect(validated).not.toBeNull();
     expect(validated?.habits).toHaveLength(5);
+    expect(Object.keys(validated?.moods ?? {}).length).toBeGreaterThan(0);
+
+    // Backward-compatible v1 backup without moods/freezes
+    const v1Validated = validateImportedState({
+      version: 1,
+      habits: seed.habits,
+      completions: seed.completions,
+      notes: seed.notes,
+    });
+    expect(v1Validated).not.toBeNull();
+    expect(v1Validated?.moods).toEqual({});
+    expect(v1Validated?.freezes).toEqual({});
 
     expect(validateImportedState(null)).toBeNull();
     expect(validateImportedState({ habits: 'invalid' })).toBeNull();

@@ -24,7 +24,9 @@ export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export type ViewTab = 'today' | 'insights' | 'manage';
+export type ViewTab = 'today' | 'focus' | 'insights' | 'manage';
+
+export type MoodLevel = 1 | 2 | 3 | 4 | 5;
 
 /** Weekday index matching Date.getDay(): 0 = Sun, 1 = Mon, ... 6 = Sat */
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -35,7 +37,7 @@ export interface Habit {
   description: string;
   kind: HabitKind;
   target: number; // 1 for boolean; >= 1 for counter
-  unit: string; // e.g. 'стакан', 'мин', 'стр.'
+  unit: string; // e.g. 'стак.', 'мин', 'стр.'
   color: HabitColor;
   icon: HabitIconName;
   timeOfDay: TimeOfDay;
@@ -50,11 +52,19 @@ export type CompletionMap = Record<string, Record<string, number>>;
 /** habitId -> isoDate (YYYY-MM-DD) -> note text */
 export type NotesMap = Record<string, Record<string, string>>;
 
+/** isoDate (YYYY-MM-DD) -> mood level 1..5 */
+export type MoodMap = Record<string, MoodLevel>;
+
+/** isoDate (YYYY-MM-DD) -> true when day is protected by streak freeze */
+export type FreezeMap = Record<string, boolean>;
+
 export interface AppState {
-  version: 1;
+  version: 1 | 2;
   habits: Habit[];
   completions: CompletionMap;
   notes: NotesMap;
+  moods: MoodMap;
+  freezes: FreezeMap;
 }
 
 export interface DaySummary {
@@ -71,6 +81,7 @@ export interface HeatmapCell {
   completedCount: number;
   scheduledCount: number;
   ratio: number;
+  frozen?: boolean;
 }
 
 export interface DailyMomentumPoint {
@@ -79,6 +90,15 @@ export interface DailyMomentumPoint {
   percentage: number;
   completedCount: number;
   scheduledCount: number;
+  frozen?: boolean;
+}
+
+export interface MoodInsights {
+  recordedDays: number;
+  highMoodDays: number;
+  lowMoodDays: number;
+  highMoodRate: number | null; // % avg completion on days with mood >= 4
+  lowMoodRate: number | null; // % avg completion on days with mood <= 3
 }
 
 export interface Milestone {
@@ -101,4 +121,13 @@ export interface HabitDraft {
   icon: HabitIconName;
   timeOfDay: TimeOfDay;
   scheduleDays: WeekdayIndex[];
+}
+
+export interface HabitPack {
+  id: string;
+  title: string;
+  subtitle: string;
+  accent: HabitColor;
+  icon: HabitIconName;
+  habits: HabitDraft[];
 }

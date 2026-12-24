@@ -1,5 +1,6 @@
-import { Check, Fire, Minus, Plus } from '@phosphor-icons/react';
-import type { CompletionMap, Habit } from '../types/habit';
+import { AnimatePresence, motion } from 'motion/react';
+import { Fire, Minus, Plus, Timer } from '@phosphor-icons/react';
+import type { CompletionMap, FreezeMap, Habit } from '../types/habit';
 import {
   getCurrentStreak,
   getHabitProgressRatio,
@@ -10,27 +11,32 @@ import {
 } from '../lib/analytics';
 import { formatScheduleLabelRu, getLastNDays } from '../lib/dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS, TIME_OF_DAY_LABELS } from '../lib/theme';
+import { SPRING_SNAPPY } from '../lib/motion';
 
 interface HabitRowProps {
   habit: Habit;
   completions: CompletionMap;
+  freezes: FreezeMap;
   selectedDate: string;
   todayIso: string;
   isDark: boolean;
   onToggle: (habitId: string) => void;
   onStep: (habitId: string, delta: number) => void;
   onOpenDetail: (habitId: string) => void;
+  onStartFocus: (habitId: string) => void;
 }
 
 export function HabitRow({
   habit,
   completions,
+  freezes,
   selectedDate,
   todayIso,
   isDark,
   onToggle,
   onStep,
   onOpenDetail,
+  onStartFocus,
 }: HabitRowProps) {
   const Icon = HABIT_ICON_COMPONENTS[habit.icon];
   const color = HABIT_COLORS[habit.color];
@@ -38,7 +44,7 @@ export function HabitRow({
   const value = getHabitValue(completions, habit.id, selectedDate);
   const completed = isHabitCompletedOnDate(habit, completions, selectedDate);
   const ratio = getHabitProgressRatio(habit, completions, selectedDate);
-  const streak = getCurrentStreak(habit, completions, todayIso);
+  const streak = getCurrentStreak(habit, completions, todayIso, 365, freezes);
   const recentDays = getLastNDays(selectedDate, 7);
 
   const ringSize = 36;
@@ -49,18 +55,20 @@ export function HabitRow({
 
   const accentInk = isDark ? color.darkInk : color.ink;
   const softBg = isDark ? color.darkSoftBg : color.softBg;
-
   const counterStep = target >= 20 ? 5 : 1;
 
   return (
-    <article
-      className={`group flex items-center gap-3 rounded-[18px] px-3.5 py-3 transition-colors sm:gap-4 sm:px-4 sm:py-3.5 ${
-        completed ? 'bg-[var(--bg-subtle)]/55' : 'bg-transparent'
-      } hover:bg-[var(--bg-subtle)]/80`}
+    <motion.article
+      layout="position"
+      transition={SPRING_SNAPPY}
+      className={`group flex items-center gap-3 rounded-[18px] px-3 py-3 transition-colors sm:gap-4 sm:px-4 sm:py-3.5 ${
+        completed ? 'bg-[var(--bg-subtle)]/65' : 'bg-transparent'
+      } hover:bg-[var(--bg-subtle)]/85`}
     >
-      {/* Left: Completion ring button */}
-      <button
+      {/* Left: Animated completion ring button */}
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.88 }}
         onClick={() => onToggle(habit.id)}
         aria-pressed={completed}
         aria-label={
@@ -68,8 +76,23 @@ export function HabitRow({
             ? `Снять отметку с «${habit.name}»`
             : `Отметить «${habit.name}» выполненной`
         }
-        className="check-pop relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       >
+        {/* Calm expanding halo on completion */}
+        <AnimatePresence>
+          {completed && (
+            <motion.span
+              aria-hidden="true"
+              initial={{ opacity: 0.55, scale: 0.8 }}
+              animate={{ opacity: 0, scale: 1.5 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+              className="pointer-events-none absolute inset-1 rounded-full"
+              style={{ border: `2px solid ${color.swatch}` }}
+            />
+          )}
+        </AnimatePresence>
+
         <svg
           width={ringSize}
           height={ringSize}
@@ -83,9 +106,10 @@ export function HabitRow({
             fill={completed ? color.swatch : 'transparent'}
             stroke={completed ? color.swatch : 'var(--border-strong)'}
             strokeWidth={ringStroke}
+            style={{ transition: 'fill 180ms ease, stroke 180ms ease' }}
           />
           {!completed && ratio > 0 && (
-            <circle
+            <motion.circle
               cx={ringSize / 2}
               cy={ringSize / 2}
               r={ringR}
@@ -94,22 +118,54 @@ export function HabitRow({
               strokeWidth={ringStroke}
               strokeLinecap="round"
               strokeDasharray={ringC}
-              strokeDashoffset={ringOffset}
+              animate={{ strokeDashoffset: ringOffset }}
+              transition={{ duration: 0.38, ease: [0.23, 1, 0.32, 1] }}
               transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
-              className="ring-progress"
             />
           )}
         </svg>
+
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          {completed ? (
-            <Check size={16} weight="bold" className="text-white" />
-          ) : habit.kind === 'counter' && value > 0 ? (
-            <span className="tabular-nums text-[10px] font-semibold" style={{ color: accentInk }}>
-              {Math.round(ratio * 100)}%
-            </span>
-          ) : null}
+          <AnimatePresence mode="wait">
+            {completed ? (
+              <motion.svg
+                key="check"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ duration: 0.18 }}
+              >
+                <motion.path
+                  d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                  stroke="#ffffff"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
+                />
+              </motion.svg>
+            ) : habit.kind === 'counter' && value > 0 ? (
+              <motion.span
+                key="pct"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className="tabular-nums text-[10px] font-semibold"
+                style={{ color: accentInk }}
+              >
+                {Math.round(ratio * 100)}%
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </span>
-      </button>
+      </motion.button>
 
       {/* Center: Clickable body opens detail sheet */}
       <button
@@ -128,7 +184,7 @@ export function HabitRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span
-              className={`truncate text-[15px] font-medium tracking-[-0.01em] ${
+              className={`truncate text-[15px] font-medium tracking-[-0.01em] transition-colors ${
                 completed
                   ? 'text-[var(--text-secondary)] line-through decoration-[var(--text-tertiary)]/60'
                   : 'text-[var(--text-primary)]'
@@ -153,8 +209,8 @@ export function HabitRow({
         </div>
       </button>
 
-      {/* Right: 7-day dots + Streak + Counter controls */}
-      <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+      {/* Right: 7-day dots + Streak + Quick Focus + Counter controls */}
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3.5">
         {/* Inline 7-day micro dots (desktop) */}
         <div
           className="hidden items-center gap-1 md:flex"
@@ -168,7 +224,7 @@ export function HabitRow({
             return (
               <span
                 key={iso}
-                className="h-2 w-2 rounded-full"
+                className="h-2 w-2 rounded-full transition-colors duration-200"
                 style={{
                   backgroundColor: done
                     ? color.swatch
@@ -177,12 +233,11 @@ export function HabitRow({
                       : scheduled
                         ? 'var(--ring-track)'
                         : 'transparent',
-                  border:
-                    partial
-                      ? `1px solid ${color.swatch}`
-                      : !scheduled && !done
-                        ? '1px dashed var(--border-strong)'
-                        : 'none',
+                  border: partial
+                    ? `1px solid ${color.swatch}`
+                    : !scheduled && !done
+                      ? '1px dashed var(--border-strong)'
+                      : 'none',
                 }}
               />
             );
@@ -191,7 +246,7 @@ export function HabitRow({
 
         {/* Streak */}
         <span
-          className={`tabular-nums hidden min-w-[42px] items-center justify-end gap-1 text-[13px] font-medium sm:flex ${
+          className={`tabular-nums hidden min-w-[40px] items-center justify-end gap-1 text-[13px] font-medium sm:flex ${
             streak > 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'
           }`}
           title="Текущая серия"
@@ -205,32 +260,46 @@ export function HabitRow({
           {streak}
         </span>
 
+        {/* Quick Focus timer trigger */}
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.9 }}
+          onClick={() => onStartFocus(habit.id)}
+          aria-label={`Запустить фокус-таймер для «${habit.name}»`}
+          title="Запустить фокус-таймер"
+          className="hover-surface hidden h-8 w-8 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:text-[var(--accent)] sm:flex"
+        >
+          <Timer size={16} />
+        </motion.button>
+
         {/* Counter +/- controls */}
         {habit.kind === 'counter' && (
           <div className="flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] p-0.5">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.88 }}
               onClick={() => onStep(habit.id, -counterStep)}
               disabled={value <= 0}
               aria-label={`Уменьшить «${habit.name}» на ${counterStep}`}
-              className="pressable flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-35"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-35"
             >
               <Minus size={13} weight="bold" />
-            </button>
+            </motion.button>
             <span className="tabular-nums min-w-[26px] text-center text-[12.5px] font-semibold text-[var(--text-primary)]">
               {value}
             </span>
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.88 }}
               onClick={() => onStep(habit.id, counterStep)}
               aria-label={`Увеличить «${habit.name}» на ${counterStep}`}
-              className="pressable flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
             >
               <Plus size={13} weight="bold" />
-            </button>
+            </motion.button>
           </div>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }

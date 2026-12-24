@@ -2,9 +2,12 @@ import type {
   CompletionMap,
   DailyMomentumPoint,
   DaySummary,
+  FreezeMap,
   Habit,
   HeatmapCell,
   Milestone,
+  MoodInsights,
+  MoodMap,
 } from '../types/habit';
 import {
   addDays,
@@ -14,9 +17,25 @@ import {
   getWeekdayIndex,
 } from './dates';
 
+export const WEEKLY_FREEZE_LIMIT = 1;
+
 export function isScheduledOnDate(habit: Habit, isoDate: string): boolean {
   if (habit.scheduleDays.length === 0) return false;
   return habit.scheduleDays.includes(getWeekdayIndex(isoDate));
+}
+
+export function isDayFrozen(freezes: FreezeMap | undefined, isoDate: string): boolean {
+  return Boolean(freezes && freezes[isoDate]);
+}
+
+export function getUsedFreezesInWeek(freezes: FreezeMap | undefined, isoDate: string): number {
+  if (!freezes) return 0;
+  const week = getWeekDaysMondayStart(isoDate);
+  return week.reduce((acc, day) => acc + (freezes[day] ? 1 : 0), 0);
+}
+
+export function getRemainingFreezesThisWeek(freezes: FreezeMap | undefined, isoDate: string): number {
+  return Math.max(0, WEEKLY_FREEZE_LIMIT - getUsedFreezesInWeek(freezes, isoDate));
 }
 
 export function getHabitValue(completions: CompletionMap, habitId: string, isoDate: string): number {
@@ -91,15 +110,16 @@ export function getDaySummary(
 
 /**
  * Current streak in scheduled days ending at `referenceIso`.
- * Non-scheduled rest days are skipped. If `referenceIso` itself is scheduled
- * but not yet completed, the streak checks from the prior scheduled day
- * so active streaks do not falsely drop to 0 mid-day.
+ * Non-scheduled rest days and frozen days are skipped without breaking the streak.
+ * If `referenceIso` itself is scheduled but not yet completed, the streak checks
+ * from the prior scheduled day so active streaks do not falsely drop to 0 mid-day.
  */
 export function getCurrentStreak(
   habit: Habit,
   completions: CompletionMap,
   referenceIso: string,
-  maxLookbackDays = 365
+  maxLookbackDays = 365,
+  freezes?: FreezeMap
 ): number {
   if (habit.scheduleDays.length === 0) return 0;
 
@@ -115,6 +135,12 @@ export function getCurrentStreak(
 
     if (isHabitCompletedOnDate(habit, completions, cursor)) {
       streak += 1;
+      cursor = addDays(cursor, -1);
+      continue;
+    }
+
+    // Frozen day preserves the streak without incrementing completed count.
+    if (isDayFrozen(freezes, cursor)) {
       cursor = addDays(cursor, -1);
       continue;
     }
@@ -135,7 +161,8 @@ export function getCurrentStreak(
 export function getLongestStreak(
   habit: Habit,
   completions: CompletionMap,
-  referenceIso: string
+  referenceIso: string,
+  freezes?: FreezeMap
 ): number {
   if (habit.scheduleDays.length === 0) return 0;
 
@@ -156,7 +183,7 @@ export function getLongestStreak(
       if (isHabitCompletedOnDate(habit, completions, cursor)) {
         current += 1;
         if (current > best) best = current;
-      } else {
+      } else if (!isDayFrozen(freezes, cursor)) {
         current = 0;
       }
     }
@@ -238,11 +265,63 @@ export function getAverageRate(
 export function getBestActiveStreak(
   habits: Habit[],
   completions: CompletionMap,
-  referenceIso: string
+  referenceIso: string,
+  freezes?: FreezeMap
 ): number {
   const active = getActiveHabits(habits);
   if (active.length === 0) return 0;
-  return Math.max(...active.map((h) => getCurrentStreak(h, completions, referenceIso)));
+  return Math.max(...active.map((h) => getCurrentStreak(h, completions, referenceIso, 365, freezes)));
+}
+
+export function getMoodInsights(
+  habits: Habit[],
+  completions: CompletionMap,
+  moods: MoodMap | undefined,
+  referenceIso: string,
+  windowDays = 30
+): MoodInsights {
+  if (!moods) {
+    return {
+      recordedDays: 0,
+      highMoodDays: 0,
+      lowMoodDays: 0,
+      highMoodRate: null,
+      lowMoodRate: null,
+    };
+  }
+
+  const active = getActiveHabits(habits);
+  const days = getLastNDays(referenceIso, windowDays);
+
+  let recordedDays = 0;
+  let highMoodDays = 0;
+  let lowMoodDays = 0;
+  let highSum = 0;
+  let lowSum = 0;
+
+  for (const iso of days) {
+    const mood = moods[iso];
+    if (!mood) continue;
+    const summary = getDaySummary(active, completions, iso);
+    if (summary.scheduledCount === 0) continue;
+
+    recordedDays += 1;
+    if (mood >= 4) {
+      highMoodDays += 1;
+      highSum += summary.percentage;
+    } else {
+      lowMoodDays += 1;
+      lowSum += summary.percentage;
+    }
+  }
+
+  return {
+    recordedDays,
+    highMoodDays,
+    lowMoodDays,
+    highMoodRate: highMoodDays > 0 ? Math.round(highSum / highMoodDays) : null,
+    lowMoodRate: lowMoodDays > 0 ? Math.round(lowSum / lowMoodDays) : null,
+  };
 }
 
 function ratioToLevel(ratio: number, scheduledCount: number): 0 | 1 | 2 | 3 | 4 {
@@ -261,7 +340,8 @@ export function getHeatmapData(
   habits: Habit[],
   completions: CompletionMap,
   endIso: string,
-  weeks = 16
+  weeks = 16,
+  freezes?: FreezeMap
 ): HeatmapCell[][] {
   const currentWeek = getWeekDaysMondayStart(endIso);
   const firstMonday = addDays(currentWeek[0], -(weeks - 1) * 7);
@@ -279,6 +359,7 @@ export function getHeatmapData(
           completedCount: 0,
           scheduledCount: 0,
           ratio: 0,
+          frozen: false,
         });
         continue;
       }
@@ -289,6 +370,7 @@ export function getHeatmapData(
         completedCount: summary.completedCount,
         scheduledCount: summary.scheduledCount,
         ratio: summary.progressRatio,
+        frozen: isDayFrozen(freezes, isoDate),
       });
     }
     columns.push(column);
@@ -301,16 +383,18 @@ export function getHabitHeatmapData(
   habit: Habit,
   completions: CompletionMap,
   endIso: string,
-  weeks = 12
+  weeks = 12,
+  freezes?: FreezeMap
 ): HeatmapCell[][] {
-  return getHeatmapData([habit], completions, endIso, weeks);
+  return getHeatmapData([habit], completions, endIso, weeks, freezes);
 }
 
 export function getDailyMomentum(
   habits: Habit[],
   completions: CompletionMap,
   endIso: string,
-  days = 14
+  days = 14,
+  freezes?: FreezeMap
 ): DailyMomentumPoint[] {
   const active = getActiveHabits(habits);
   return getLastNDays(endIso, days).map((isoDate) => {
@@ -321,6 +405,7 @@ export function getDailyMomentum(
       percentage: summary.percentage,
       completedCount: summary.completedCount,
       scheduledCount: summary.scheduledCount,
+      frozen: isDayFrozen(freezes, isoDate),
     };
   });
 }
@@ -328,12 +413,13 @@ export function getDailyMomentum(
 export function getMilestones(
   habits: Habit[],
   completions: CompletionMap,
-  referenceIso: string
+  referenceIso: string,
+  freezes?: FreezeMap
 ): Milestone[] {
   const active = getActiveHabits(habits);
   const totalCompleted = getTotalCheckinsAllHabits(habits, completions);
   const longestAny = active.reduce(
-    (max, h) => Math.max(max, getLongestStreak(h, completions, referenceIso)),
+    (max, h) => Math.max(max, getLongestStreak(h, completions, referenceIso, freezes)),
     0
   );
   const perfectDays = getLastNDays(referenceIso, 60).filter((iso) => {
