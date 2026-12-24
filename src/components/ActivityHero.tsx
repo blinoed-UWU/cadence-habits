@@ -18,6 +18,7 @@ import {
 } from '../lib/analytics';
 import { SPRING_CALM, SPRING_SNAPPY } from '../lib/motion';
 import { AnimatedNumber } from './AnimatedNumber';
+import { GlassCard } from './GlassCard';
 
 interface ActivityHeroProps {
   habits: Habit[];
@@ -69,9 +70,9 @@ export function ActivityHero({
         : formatWeekdayShortRu(selectedDate);
 
   return (
-    <section
-      aria-label="Сводка дня"
-      className="surface-card relative overflow-hidden rounded-[26px] p-5 sm:p-7"
+    <GlassCard
+      as="section"
+      className="rounded-[28px] p-5 sm:p-7"
     >
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         {/* Left: Title + Metrics */}
@@ -343,6 +344,6 @@ export function ActivityHero({
           </motion.button>
         </div>
       </div>
-    </section>
+    </GlassCard>
   );
 }

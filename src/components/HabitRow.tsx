@@ -11,7 +11,7 @@ import {
 } from '../lib/analytics';
 import { formatScheduleLabelRu, getLastNDays } from '../lib/dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS, TIME_OF_DAY_LABELS } from '../lib/theme';
-import { SPRING_SNAPPY } from '../lib/motion';
+import { SPRING_LIQUID, SPRING_TACTILE } from '../lib/motion';
 
 interface HabitRowProps {
   habit: Habit;
@@ -60,15 +60,18 @@ export function HabitRow({
   return (
     <motion.article
       layout="position"
-      transition={SPRING_SNAPPY}
-      className={`group flex items-center gap-3 rounded-[18px] px-3 py-3 transition-colors sm:gap-4 sm:px-4 sm:py-3.5 ${
-        completed ? 'bg-[var(--bg-subtle)]/65' : 'bg-transparent'
-      } hover:bg-[var(--bg-subtle)]/85`}
+      transition={SPRING_LIQUID}
+      className={`group flex items-center gap-3 rounded-[20px] px-3 py-3 transition-colors duration-200 sm:gap-4 sm:px-4 sm:py-3.5 ${
+        completed ? 'bg-[var(--bg-subtle)]/70' : 'bg-transparent'
+      } hover:bg-[var(--bg-subtle)]/90`}
     >
-      {/* Left: Animated completion ring button */}
+      {/* Left: Animated elastic Liquid Glass completion ring button */}
       <motion.button
         type="button"
-        whileTap={{ scale: 0.88 }}
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.84 }}
+        animate={completed ? { scale: [1, 1.14, 1] } : { scale: 1 }}
+        transition={SPRING_TACTILE}
         onClick={() => onToggle(habit.id)}
         aria-pressed={completed}
         aria-label={
@@ -78,15 +81,15 @@ export function HabitRow({
         }
         className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       >
-        {/* Calm expanding halo on completion */}
+        {/* Calm dual expanding refractive halo on completion */}
         <AnimatePresence>
           {completed && (
             <motion.span
               aria-hidden="true"
-              initial={{ opacity: 0.55, scale: 0.8 }}
-              animate={{ opacity: 0, scale: 1.5 }}
+              initial={{ opacity: 0.6, scale: 0.72 }}
+              animate={{ opacity: 0, scale: 1.7 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+              transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
               className="pointer-events-none absolute inset-1 rounded-full"
               style={{ border: `2px solid ${color.swatch}` }}
             />
@@ -285,9 +288,15 @@ export function HabitRow({
             >
               <Minus size={13} weight="bold" />
             </motion.button>
-            <span className="tabular-nums min-w-[26px] text-center text-[12.5px] font-semibold text-[var(--text-primary)]">
+            <motion.span
+              key={value}
+              initial={{ scale: 1.18, opacity: 0.7 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={SPRING_TACTILE}
+              className="tabular-nums min-w-[26px] text-center text-[12.5px] font-semibold text-[var(--text-primary)]"
+            >
               {value}
-            </span>
+            </motion.span>
             <motion.button
               type="button"
               whileTap={{ scale: 0.88 }}

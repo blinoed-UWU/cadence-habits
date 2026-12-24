@@ -58,6 +58,10 @@ jobs:
       - name: Sign and align APK
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
@@ -67,21 +71,35 @@ jobs:
             echo "Fallback: checking already-signed APK"
             cp android/app/build/outputs/apk/release/*.apk "$OUT"
           else
-            keytool -genkeypair -v \
-              -keystore cadence-release.keystore \
-              -storepass cadence2026 \
-              -keypass cadence2026 \
-              -alias cadence \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Cadence, O=blinoed-UWU, C=RU"
+            if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+              echo "Using persistent release keystore from GitHub Secrets"
+              printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > cadence-release.keystore
+              STORE_PASS="$ANDROID_KEYSTORE_PASS"
+              KEY_PASS="$ANDROID_KEY_PASS"
+              KEY_ALIAS="$ANDROID_KEY_ALIAS"
+            else
+              echo "Warning: secret keystore missing, generating ephemeral keystore"
+              STORE_PASS="cadence2026"
+              KEY_PASS="cadence2026"
+              KEY_ALIAS="cadence"
+              keytool -genkeypair -v \
+                -keystore cadence-release.keystore \
+                -storepass "$STORE_PASS" \
+                -keypass "$KEY_PASS" \
+                -alias "$KEY_ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Cadence, O=blinoed-UWU, C=RU"
+            fi
             "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED" "$ALIGNED"
             "$BUILD_TOOLS_DIR/apksigner" sign \
               --ks cadence-release.keystore \
-              --ks-pass pass:cadence2026 \
-              --key-pass pass:cadence2026 \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass "pass:${STORE_PASS}" \
+              --key-pass "pass:${KEY_PASS}" \
               --out "$OUT" \
               "$ALIGNED"
             "$BUILD_TOOLS_DIR/apksigner" verify "$OUT"
+            rm -f cadence-release.keystore
           fi
           mkdir -p artifacts
           mv "$OUT" artifacts/

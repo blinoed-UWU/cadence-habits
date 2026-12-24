@@ -119,7 +119,7 @@ export function HabitDetailSheet({
             initial="initial"
             animate="animate"
             exit="exit"
-            className="relative z-10 flex h-full w-full max-w-[460px] flex-col overflow-hidden bg-[var(--bg-surface)] shadow-[var(--shadow-modal)]"
+            className="liquid-glass-elevated relative z-10 flex h-full w-full max-w-[460px] flex-col overflow-hidden"
           >
             {(() => {
               const Icon = HABIT_ICON_COMPONENTS[habit.icon];

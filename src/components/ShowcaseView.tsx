@@ -24,7 +24,9 @@ import {
   fetchLatestRelease,
   type LatestReleaseInfo,
 } from '../lib/releases';
-import { EASE_OUT_CALM, SPRING_CALM, SPRING_SNAPPY } from '../lib/motion';
+import { EASE_OUT_CALM, SPRING_LIQUID, SPRING_LENS } from '../lib/motion';
+import { LiquidBackdrop } from './LiquidBackdrop';
+import { GlassCard } from './GlassCard';
 
 interface ShowcaseViewProps {
   onOpenFullApp: () => void;
@@ -115,9 +117,10 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
   })();
 
   return (
-    <div className="ambient-aura min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Sticky Minimal Header */}
-      <header className="apple-glass sticky top-0 z-30 border-b border-[var(--border-hairline)]">
+    <div className="relative min-h-dvh text-[var(--text-primary)]">
+      <LiquidBackdrop />
+      {/* Sticky Minimal Liquid Glass Header */}
+      <header className="apple-glass safe-top sticky top-0 z-30">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-4 px-4 sm:px-6">
           <a
             href="#top"
@@ -284,8 +287,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                       {active && (
                         <motion.span
                           layoutId="showcase-device-pill"
-                          transition={SPRING_SNAPPY}
-                          className="absolute inset-0 rounded-full bg-[var(--bg-elevated)] shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+                          transition={SPRING_LENS}
+                          className="liquid-glass-lens absolute inset-0 rounded-full"
                         />
                       )}
                       <Icon size={14} className="relative z-10" aria-hidden="true" />
@@ -310,7 +313,7 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
           <div className="flex justify-center">
             <motion.div
               layout
-              transition={SPRING_CALM}
+              transition={SPRING_LIQUID}
               className={`device-frame-shadow w-full overflow-hidden bg-[var(--bg-canvas)] ${
                 device === 'mobile'
                   ? 'max-w-[404px] rounded-[42px] border-[7px] border-[#1F2430]'
@@ -381,29 +384,29 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             {FEATURES.map(({ title, description, Icon, accent }, idx) => (
-              <motion.article
+              <motion.div
                 key={title}
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_CALM }}
-                whileHover={{ y: -3 }}
-                className="surface-card rounded-[26px] p-6 sm:p-7"
               >
-                <span
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl"
-                  style={{ backgroundColor: `${accent}1E`, color: accent }}
-                  aria-hidden="true"
-                >
-                  <Icon size={22} weight="fill" />
-                </span>
-                <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-                  {title}
-                </h3>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                  {description}
-                </p>
-              </motion.article>
+                <GlassCard as="article" interactive className="h-full rounded-[28px] p-6 sm:p-7">
+                  <span
+                    className="flex h-11 w-11 items-center justify-center rounded-2xl"
+                    style={{ backgroundColor: `${accent}24`, color: accent }}
+                    aria-hidden="true"
+                  >
+                    <Icon size={22} weight="fill" />
+                  </span>
+                  <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                    {title}
+                  </h3>
+                  <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
+                    {description}
+                  </p>
+                </GlassCard>
+              </motion.div>
             ))}
           </div>
         </section>
@@ -434,8 +437,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {/* Android */}
             <motion.article
-              whileHover={{ y: -3 }}
-              transition={SPRING_CALM}
+              whileHover={{ y: -4 }}
+              transition={SPRING_LIQUID}
               className={`surface-card flex flex-col rounded-[26px] p-6 ${
                 detectedOs === 'android' ? 'ring-1 ring-[var(--accent)]/50' : ''
               }`}
@@ -469,8 +472,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
 
             {/* Windows */}
             <motion.article
-              whileHover={{ y: -3 }}
-              transition={SPRING_CALM}
+              whileHover={{ y: -4 }}
+              transition={SPRING_LIQUID}
               className={`surface-card flex flex-col rounded-[26px] p-6 ${
                 detectedOs === 'windows' ? 'ring-1 ring-[var(--accent)]/50' : ''
               }`}
@@ -514,8 +517,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
 
             {/* Linux */}
             <motion.article
-              whileHover={{ y: -3 }}
-              transition={SPRING_CALM}
+              whileHover={{ y: -4 }}
+              transition={SPRING_LIQUID}
               className={`surface-card flex flex-col rounded-[26px] p-6 ${
                 detectedOs === 'linux' ? 'ring-1 ring-[var(--accent)]/50' : ''
               }`}
@@ -559,8 +562,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
 
             {/* Web / PWA */}
             <motion.article
-              whileHover={{ y: -3 }}
-              transition={SPRING_CALM}
+              whileHover={{ y: -4 }}
+              transition={SPRING_LIQUID}
               className="surface-card flex flex-col rounded-[26px] p-6"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#9B98FF]/14 text-[#9B98FF]">

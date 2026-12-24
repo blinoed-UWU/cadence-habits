@@ -8,7 +8,7 @@ import {
   Sun,
 } from '@phosphor-icons/react';
 import type { ViewTab } from '../types/habit';
-import { SPRING_SNAPPY } from '../lib/motion';
+import { SPRING_LENS, SPRING_TACTILE } from '../lib/motion';
 
 interface HeaderProps {
   activeTab: ViewTab;
@@ -43,18 +43,15 @@ export function Header({
   layoutScope = 'app',
 }: HeaderProps) {
   return (
-    <header
-      className={`apple-glass z-30 border-b border-[var(--border-hairline)] ${
-        embedded ? 'sticky top-0' : 'sticky top-0'
-      }`}
-    >
-      <div className="mx-auto flex h-14 max-w-[980px] items-center justify-between gap-2 px-3.5 sm:gap-3 sm:px-6">
+    <header className="apple-glass safe-top sticky top-0 z-30">
+      <div className="mx-auto flex h-14 max-w-[980px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
         {/* Brand */}
         <div className="flex shrink-0 items-center gap-1.5">
           {onBackToShowcase && !embedded && (
             <motion.button
               type="button"
-              whileTap={{ scale: 0.94 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_TACTILE}
               onClick={onBackToShowcase}
               className="hover-surface mr-0.5 flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               aria-label="На страницу обзора и загрузки"
@@ -65,14 +62,15 @@ export function Header({
           )}
           <motion.button
             type="button"
-            whileTap={{ scale: 0.96 }}
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING_TACTILE}
             onClick={() => onChangeTab('today')}
             className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-1.5 text-left"
             aria-label="Cadence — на главную"
           >
             <svg
-              width="23"
-              height="23"
+              width="24"
+              height="24"
               viewBox="0 0 28 28"
               fill="none"
               aria-hidden="true"
@@ -100,16 +98,16 @@ export function Header({
                 transform="rotate(-90 14 14)"
               />
             </svg>
-            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+            <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               Cadence
             </span>
           </motion.button>
         </div>
 
-        {/* Desktop Segmented Control */}
+        {/* Desktop Liquid Glass Segmented Control (Mobile uses floating bottom dock!) */}
         <nav
           aria-label="Основная навигация"
-          className="hidden items-center rounded-full bg-[var(--bg-subtle)] p-[3px] sm:flex"
+          className="hidden items-center rounded-full bg-[var(--bg-subtle)] p-[3px] ring-1 ring-[var(--border-hairline)] sm:flex"
         >
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -129,8 +127,8 @@ export function Header({
                 {active && (
                   <motion.span
                     layoutId={`${layoutScope}-tab-pill-desktop`}
-                    transition={SPRING_SNAPPY}
-                    className="absolute inset-0 rounded-full bg-[var(--bg-elevated)] shadow-[0_1px_4px_rgba(0,0,0,0.14)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
+                    transition={SPRING_LENS}
+                    className="liquid-glass-lens absolute inset-0 rounded-full"
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
@@ -143,9 +141,10 @@ export function Header({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
+            whileTap={{ scale: 0.88 }}
+            transition={SPRING_TACTILE}
             onClick={onToggleSound}
-            className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+            className="hover-surface flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             aria-label={soundEnabled ? 'Выключить звуки' : 'Включить звуки'}
             title={soundEnabled ? 'Тихие звуки включены' : 'Звуки выключены'}
           >
@@ -154,9 +153,10 @@ export function Header({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
+            whileTap={{ scale: 0.88 }}
+            transition={SPRING_TACTILE}
             onClick={onToggleTheme}
-            className="hover-surface flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+            className="hover-surface flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
             title={isDark ? 'Светлая тема (D)' : 'Тёмная тема (D)'}
           >
@@ -165,48 +165,16 @@ export function Header({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.92 }}
+            transition={SPRING_TACTILE}
             onClick={onNewHabit}
-            className="flex h-8 items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-[12.5px] font-medium whitespace-nowrap text-white hover:bg-[var(--accent-hover)] sm:h-9 sm:gap-1.5 sm:px-3.5 sm:text-[13px]"
+            className="flex h-9 items-center gap-1 rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[0_6px_18px_rgba(76,154,255,0.28)] hover:bg-[var(--accent-hover)]"
             title="Новая привычка (N)"
           >
             <Plus size={14} weight="bold" aria-hidden="true" />
             <span>Новая</span>
           </motion.button>
         </div>
-      </div>
-
-      {/* Mobile Segmented Control */}
-      <div className="px-3.5 pb-2.5 sm:hidden">
-        <nav
-          aria-label="Мобильная навигация"
-          className="grid grid-cols-4 rounded-full bg-[var(--bg-subtle)] p-[3px]"
-        >
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onChangeTab(tab.id)}
-                className={`relative rounded-full py-1.5 text-[11.5px] font-medium whitespace-nowrap transition-colors ${
-                  active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId={`${layoutScope}-tab-pill-mobile`}
-                    transition={SPRING_SNAPPY}
-                    className="absolute inset-0 rounded-full bg-[var(--bg-elevated)] shadow-[0_1px_3px_rgba(0,0,0,0.14)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.5)]"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
       </div>
     </header>
   );

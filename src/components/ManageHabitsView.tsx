@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Archive,
+  ArrowCircleDown,
   ArrowCounterClockwise,
   ArrowDown,
   ArrowUp,
+  ArrowsClockwise,
   Database,
   DownloadSimple,
   Keyboard,
@@ -17,6 +19,7 @@ import {
   UploadSimple,
 } from '@phosphor-icons/react';
 import type { AppState, Habit, HabitPack } from '../types/habit';
+import type { useAppUpdater } from '../hooks/useAppUpdater';
 import { formatScheduleLabelRu } from '../lib/dates';
 import { exportStateToJSON } from '../lib/storage';
 import { HABIT_PACKS } from '../lib/packs';
@@ -36,6 +39,7 @@ interface ManageHabitsViewProps {
   onImport: (rawJson: string) => { ok: boolean; message: string };
   onLoadDemo: () => void;
   onResetAll: () => void;
+  updater: ReturnType<typeof useAppUpdater>;
 }
 
 const SHORTCUTS = [
@@ -61,6 +65,7 @@ export function ManageHabitsView({
   onImport,
   onLoadDemo,
   onResetAll,
+  updater,
 }: ManageHabitsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dataFeedback, setDataFeedback] = useState<{ ok: boolean; message: string } | null>(null);
@@ -321,6 +326,69 @@ export function ManageHabitsView({
           </div>
         </section>
       )}
+
+      {/* Updates */}
+      <section className="surface-card rounded-[26px] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]"
+              aria-hidden="true"
+            >
+              <ArrowCircleDown size={21} weight="fill" />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                Обновления приложения
+              </h2>
+              <p className="text-[12.5px] text-[var(--text-secondary)]">
+                Текущая версия: v{updater.currentVersion}
+                {updater.updateAvailable ? ` · доступна ${updater.updateAvailable.release.tagName}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {updater.updateAvailable && (
+              <motion.button
+                type="button"
+                disabled={updater.downloading}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => void updater.installUpdate()}
+                className="h-9 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-70"
+              >
+                {updater.downloading
+                  ? updater.progress && updater.progress.percent >= 0
+                    ? `Скачивание ${updater.progress.percent}%`
+                    : 'Загрузка...'
+                  : updater.canAutoInstall
+                    ? 'Обновить сейчас'
+                    : 'Скачать'}
+              </motion.button>
+            )}
+            <motion.button
+              type="button"
+              disabled={updater.checking}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => void updater.checkForUpdates(true)}
+              className="hover-surface flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-4 text-[13px] font-medium text-[var(--text-primary)] disabled:opacity-60"
+            >
+              <ArrowsClockwise
+                size={15}
+                className={updater.checking ? 'animate-spin' : ''}
+                aria-hidden="true"
+              />
+              <span>{updater.checking ? 'Проверка...' : 'Проверить обновления'}</span>
+            </motion.button>
+          </div>
+        </div>
+
+        {(updater.statusText || updater.lastCheckMessage) && (
+          <p role="status" className="mt-3 text-[13px] text-[var(--text-secondary)]">
+            {updater.statusText ?? updater.lastCheckMessage}
+          </p>
+        )}
+      </section>
 
       {/* Data, Sound & Shortcuts */}
       <div className="grid gap-5 lg:grid-cols-2">

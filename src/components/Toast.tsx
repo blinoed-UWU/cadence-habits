@@ -11,7 +11,7 @@ interface ToastProps {
 export function Toast({ toast, onDismiss }: ToastProps) {
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 sm:bottom-6"
       role="status"
       aria-live="polite"
     >
@@ -23,7 +23,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
             transition={SPRING_CALM}
-            className="pointer-events-auto flex max-w-[440px] items-center gap-3 rounded-full bg-[#1B1F2A] px-4 py-2.5 text-[13.5px] font-medium text-[#F0F2F6] shadow-[var(--shadow-toast)] ring-1 ring-white/10"
+            className="liquid-glass-elevated pointer-events-auto flex max-w-[440px] items-center gap-3 rounded-full px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-primary)]"
           >
             <span className="truncate">{toast.text}</span>
             {toast.undoAction && (

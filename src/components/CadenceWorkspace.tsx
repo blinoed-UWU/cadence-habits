@@ -5,8 +5,12 @@ import { addDays } from '../lib/dates';
 import { VIEW_TRANSITION_VARIANTS } from '../lib/motion';
 import { playTap } from '../lib/sound';
 import { useHabitStore } from '../hooks/useHabitStore';
+import { useAppUpdater } from '../hooks/useAppUpdater';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { LiquidBackdrop } from './LiquidBackdrop';
 import { Header } from './Header';
+import { MobileBottomDock } from './MobileBottomDock';
+import { UpdateBanner } from './UpdateBanner';
 import { TodayView } from './TodayView';
 import { FocusView } from './FocusView';
 import { InsightsView } from './InsightsView';
@@ -27,6 +31,7 @@ export function CadenceWorkspace({
   layoutScope = 'app',
 }: CadenceWorkspaceProps) {
   const store = useHabitStore();
+  const updater = useAppUpdater(!embedded);
   const [activeTab, setActiveTab] = useState<ViewTab>('today');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -117,10 +122,12 @@ export function CadenceWorkspace({
 
   return (
     <div
-      className={`bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+      className={`relative text-[var(--text-primary)] ${
         embedded ? 'min-h-full' : 'min-h-dvh'
       }`}
     >
+      <LiquidBackdrop />
+
       <Header
         activeTab={activeTab}
         onChangeTab={handleChangeTab}
@@ -136,9 +143,24 @@ export function CadenceWorkspace({
 
       <main
         className={`mx-auto max-w-[980px] ${
-          embedded ? 'px-3.5 pt-4 pb-10 sm:px-5 sm:pt-5' : 'px-4 pt-6 pb-20 sm:px-6 sm:pt-8'
+          embedded
+            ? 'px-3.5 pt-4 pb-28 sm:px-5 sm:pt-5 sm:pb-12'
+            : 'px-4 pt-5 pb-28 sm:px-6 sm:pt-8 sm:pb-20'
         }`}
       >
+        <UpdateBanner
+          visible={updater.showBanner}
+          update={updater.updateAvailable}
+          canAutoInstall={updater.canAutoInstall}
+          downloading={updater.downloading}
+          progress={updater.progress}
+          statusText={updater.statusText}
+          needsInstallPermission={updater.needsInstallPermission}
+          onInstall={() => void updater.installUpdate()}
+          onRetryCachedInstall={() => void updater.retryCachedInstall()}
+          onDismiss={updater.dismissUpdate}
+        />
+
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -212,6 +234,7 @@ export function CadenceWorkspace({
                 onImport={store.importState}
                 onLoadDemo={store.loadDemoData}
                 onResetAll={store.resetAllData}
+                updater={updater}
               />
             )}
           </motion.div>
@@ -219,10 +242,16 @@ export function CadenceWorkspace({
       </main>
 
       {!embedded && (
-        <footer className="mx-auto max-w-[980px] px-4 pb-10 text-center text-[12px] text-[var(--text-tertiary)] sm:px-6">
-          Cadence 2.0 хранит все данные локально на вашем устройстве
+        <footer className="mx-auto hidden max-w-[980px] px-4 pb-10 text-center text-[12px] text-[var(--text-tertiary)] sm:block sm:px-6">
+          Cadence {updater.currentVersion} хранит все данные локально на вашем устройстве
         </footer>
       )}
+
+      <MobileBottomDock
+        activeTab={activeTab}
+        onChangeTab={handleChangeTab}
+        layoutScope={layoutScope}
+      />
 
       <HabitDetailSheet
         habit={detailHabit}

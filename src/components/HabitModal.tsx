@@ -193,7 +193,7 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
             initial="initial"
             animate="animate"
             exit="exit"
-            className="relative z-10 flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-[28px] bg-[var(--bg-surface)] shadow-[var(--shadow-modal)]"
+            className="liquid-glass-elevated relative z-10 flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-[30px]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-6 py-4">
