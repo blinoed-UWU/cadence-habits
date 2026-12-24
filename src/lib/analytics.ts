@@ -1,0 +1,401 @@
+import type {
+  CompletionMap,
+  DailyMomentumPoint,
+  DaySummary,
+  Habit,
+  HeatmapCell,
+  Milestone,
+} from '../types/habit';
+import {
+  addDays,
+  formatShortDayRu,
+  getLastNDays,
+  getWeekDaysMondayStart,
+  getWeekdayIndex,
+} from './dates';
+
+export function isScheduledOnDate(habit: Habit, isoDate: string): boolean {
+  if (habit.scheduleDays.length === 0) return false;
+  return habit.scheduleDays.includes(getWeekdayIndex(isoDate));
+}
+
+export function getHabitValue(completions: CompletionMap, habitId: string, isoDate: string): number {
+  const value = completions[habitId]?.[isoDate];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  return value;
+}
+
+export function getHabitTarget(habit: Habit): number {
+  if (habit.kind === 'boolean') return 1;
+  return Math.max(1, Math.round(habit.target));
+}
+
+export function isHabitCompletedOnDate(
+  habit: Habit,
+  completions: CompletionMap,
+  isoDate: string
+): boolean {
+  return getHabitValue(completions, habit.id, isoDate) >= getHabitTarget(habit);
+}
+
+export function getHabitProgressRatio(
+  habit: Habit,
+  completions: CompletionMap,
+  isoDate: string
+): number {
+  const value = getHabitValue(completions, habit.id, isoDate);
+  const target = getHabitTarget(habit);
+  return Math.max(0, Math.min(1, value / target));
+}
+
+export function getActiveHabits(habits: Habit[]): Habit[] {
+  return habits.filter((h) => !h.archived);
+}
+
+export function getDaySummary(
+  habits: Habit[],
+  completions: CompletionMap,
+  isoDate: string
+): DaySummary {
+  const active = getActiveHabits(habits);
+  const scheduled = active.filter((h) => isScheduledOnDate(h, isoDate));
+
+  if (scheduled.length === 0) {
+    return {
+      isoDate,
+      scheduledCount: 0,
+      completedCount: 0,
+      progressRatio: 0,
+      percentage: 0,
+    };
+  }
+
+  let completedCount = 0;
+  let ratioSum = 0;
+
+  for (const habit of scheduled) {
+    const ratio = getHabitProgressRatio(habit, completions, isoDate);
+    ratioSum += ratio;
+    if (ratio >= 1) completedCount += 1;
+  }
+
+  const progressRatio = ratioSum / scheduled.length;
+  return {
+    isoDate,
+    scheduledCount: scheduled.length,
+    completedCount,
+    progressRatio,
+    percentage: Math.round(progressRatio * 100),
+  };
+}
+
+/**
+ * Current streak in scheduled days ending at `referenceIso`.
+ * Non-scheduled rest days are skipped. If `referenceIso` itself is scheduled
+ * but not yet completed, the streak checks from the prior scheduled day
+ * so active streaks do not falsely drop to 0 mid-day.
+ */
+export function getCurrentStreak(
+  habit: Habit,
+  completions: CompletionMap,
+  referenceIso: string,
+  maxLookbackDays = 365
+): number {
+  if (habit.scheduleDays.length === 0) return 0;
+
+  let cursor = referenceIso;
+  let streak = 0;
+  let graceSkipped = false;
+
+  for (let i = 0; i < maxLookbackDays; i += 1) {
+    if (!isScheduledOnDate(habit, cursor)) {
+      cursor = addDays(cursor, -1);
+      continue;
+    }
+
+    if (isHabitCompletedOnDate(habit, completions, cursor)) {
+      streak += 1;
+      cursor = addDays(cursor, -1);
+      continue;
+    }
+
+    // Grace period: if today (referenceIso) is not done yet, keep counting from previous scheduled day.
+    if (i === 0 && !graceSkipped) {
+      graceSkipped = true;
+      cursor = addDays(cursor, -1);
+      continue;
+    }
+
+    break;
+  }
+
+  return streak;
+}
+
+export function getLongestStreak(
+  habit: Habit,
+  completions: CompletionMap,
+  referenceIso: string
+): number {
+  if (habit.scheduleDays.length === 0) return 0;
+
+  const habitDates = Object.keys(completions[habit.id] ?? {})
+    .filter((d) => d <= referenceIso && isHabitCompletedOnDate(habit, completions, d))
+    .sort();
+
+  if (habitDates.length === 0) return 0;
+
+  const startIso = habitDates[0];
+  let cursor = startIso;
+  let best = 0;
+  let current = 0;
+  let guard = 0;
+
+  while (cursor <= referenceIso && guard < 2000) {
+    if (isScheduledOnDate(habit, cursor)) {
+      if (isHabitCompletedOnDate(habit, completions, cursor)) {
+        current += 1;
+        if (current > best) best = current;
+      } else {
+        current = 0;
+      }
+    }
+    cursor = addDays(cursor, 1);
+    guard += 1;
+  }
+
+  return best;
+}
+
+export function getCompletionRate(
+  habit: Habit,
+  completions: CompletionMap,
+  referenceIso: string,
+  windowDays: number
+): number {
+  if (windowDays <= 0 || habit.scheduleDays.length === 0) return 0;
+
+  const days = getLastNDays(referenceIso, windowDays);
+  let scheduled = 0;
+  let completed = 0;
+
+  for (const iso of days) {
+    if (!isScheduledOnDate(habit, iso)) continue;
+    scheduled += 1;
+    if (isHabitCompletedOnDate(habit, completions, iso)) {
+      completed += 1;
+    }
+  }
+
+  if (scheduled === 0) return 0;
+  return Math.round((completed / scheduled) * 100);
+}
+
+export function getTotalCompletedDays(habit: Habit, completions: CompletionMap): number {
+  const entries = completions[habit.id];
+  if (!entries) return 0;
+  const target = getHabitTarget(habit);
+  let count = 0;
+  for (const value of Object.values(entries)) {
+    if (typeof value === 'number' && value >= target) count += 1;
+  }
+  return count;
+}
+
+export function getTotalCheckinsAllHabits(habits: Habit[], completions: CompletionMap): number {
+  let total = 0;
+  for (const habit of habits) {
+    total += getTotalCompletedDays(habit, completions);
+  }
+  return total;
+}
+
+export function getAverageRate(
+  habits: Habit[],
+  completions: CompletionMap,
+  referenceIso: string,
+  windowDays: number
+): number {
+  const days = getLastNDays(referenceIso, windowDays);
+  let scheduled = 0;
+  let completed = 0;
+
+  const active = getActiveHabits(habits);
+  for (const iso of days) {
+    for (const habit of active) {
+      if (!isScheduledOnDate(habit, iso)) continue;
+      scheduled += 1;
+      if (isHabitCompletedOnDate(habit, completions, iso)) {
+        completed += 1;
+      }
+    }
+  }
+
+  if (scheduled === 0) return 0;
+  return Math.round((completed / scheduled) * 100);
+}
+
+export function getBestActiveStreak(
+  habits: Habit[],
+  completions: CompletionMap,
+  referenceIso: string
+): number {
+  const active = getActiveHabits(habits);
+  if (active.length === 0) return 0;
+  return Math.max(...active.map((h) => getCurrentStreak(h, completions, referenceIso)));
+}
+
+function ratioToLevel(ratio: number, scheduledCount: number): 0 | 1 | 2 | 3 | 4 {
+  if (scheduledCount === 0 || ratio <= 0) return 0;
+  if (ratio < 0.34) return 1;
+  if (ratio < 0.67) return 2;
+  if (ratio < 1) return 3;
+  return 4;
+}
+
+/**
+ * Generates an aligned Monday..Sunday matrix of `weeks` columns ending in the
+ * week containing `endIso`. Future days after `endIso` remain level 0.
+ */
+export function getHeatmapData(
+  habits: Habit[],
+  completions: CompletionMap,
+  endIso: string,
+  weeks = 16
+): HeatmapCell[][] {
+  const currentWeek = getWeekDaysMondayStart(endIso);
+  const firstMonday = addDays(currentWeek[0], -(weeks - 1) * 7);
+  const active = getActiveHabits(habits);
+  const columns: HeatmapCell[][] = [];
+
+  for (let w = 0; w < weeks; w += 1) {
+    const column: HeatmapCell[] = [];
+    for (let d = 0; d < 7; d += 1) {
+      const isoDate = addDays(firstMonday, w * 7 + d);
+      if (isoDate > endIso) {
+        column.push({
+          isoDate,
+          level: 0,
+          completedCount: 0,
+          scheduledCount: 0,
+          ratio: 0,
+        });
+        continue;
+      }
+      const summary = getDaySummary(active, completions, isoDate);
+      column.push({
+        isoDate,
+        level: ratioToLevel(summary.progressRatio, summary.scheduledCount),
+        completedCount: summary.completedCount,
+        scheduledCount: summary.scheduledCount,
+        ratio: summary.progressRatio,
+      });
+    }
+    columns.push(column);
+  }
+
+  return columns;
+}
+
+export function getHabitHeatmapData(
+  habit: Habit,
+  completions: CompletionMap,
+  endIso: string,
+  weeks = 12
+): HeatmapCell[][] {
+  return getHeatmapData([habit], completions, endIso, weeks);
+}
+
+export function getDailyMomentum(
+  habits: Habit[],
+  completions: CompletionMap,
+  endIso: string,
+  days = 14
+): DailyMomentumPoint[] {
+  const active = getActiveHabits(habits);
+  return getLastNDays(endIso, days).map((isoDate) => {
+    const summary = getDaySummary(active, completions, isoDate);
+    return {
+      isoDate,
+      label: formatShortDayRu(isoDate),
+      percentage: summary.percentage,
+      completedCount: summary.completedCount,
+      scheduledCount: summary.scheduledCount,
+    };
+  });
+}
+
+export function getMilestones(
+  habits: Habit[],
+  completions: CompletionMap,
+  referenceIso: string
+): Milestone[] {
+  const active = getActiveHabits(habits);
+  const totalCompleted = getTotalCheckinsAllHabits(habits, completions);
+  const longestAny = active.reduce(
+    (max, h) => Math.max(max, getLongestStreak(h, completions, referenceIso)),
+    0
+  );
+  const perfectDays = getLastNDays(referenceIso, 60).filter((iso) => {
+    const s = getDaySummary(active, completions, iso);
+    return s.scheduledCount > 0 && s.completedCount === s.scheduledCount;
+  }).length;
+  const weekAvg = getAverageRate(active, completions, referenceIso, 7);
+
+  return [
+    {
+      id: 'first-step',
+      title: 'Первый шаг',
+      description: 'Отметьте любую привычку выполненной',
+      targetLabel: `${Math.min(totalCompleted, 1)} / 1`,
+      unlocked: totalCompleted >= 1,
+      progress: Math.min(1, totalCompleted / 1),
+      icon: 'Target',
+    },
+    {
+      id: 'streak-7',
+      title: 'Неделя в ритме',
+      description: 'Удержите серию из 7 запланированных дней',
+      targetLabel: `${Math.min(longestAny, 7)} / 7 дн.`,
+      unlocked: longestAny >= 7,
+      progress: Math.min(1, longestAny / 7),
+      icon: 'Fire',
+    },
+    {
+      id: 'perfect-5',
+      title: 'Пять идеальных дней',
+      description: 'Закройте 100% привычек в течение 5 дней',
+      targetLabel: `${Math.min(perfectDays, 5)} / 5 дн.`,
+      unlocked: perfectDays >= 5,
+      progress: Math.min(1, perfectDays / 5),
+      icon: 'CalendarCheck',
+    },
+    {
+      id: 'streak-21',
+      title: 'Устойчивый ритм',
+      description: 'Серия из 21 дня по одной привычке',
+      targetLabel: `${Math.min(longestAny, 21)} / 21 дн.`,
+      unlocked: longestAny >= 21,
+      progress: Math.min(1, longestAny / 21),
+      icon: 'Trophy',
+    },
+    {
+      id: 'checkins-50',
+      title: 'Полсотни отметок',
+      description: 'Соберите 50 выполненных привычек всего',
+      targetLabel: `${Math.min(totalCompleted, 50)} / 50`,
+      unlocked: totalCompleted >= 50,
+      progress: Math.min(1, totalCompleted / 50),
+      icon: 'Medal',
+    },
+    {
+      id: 'week-85',
+      title: 'Точная неделя',
+      description: 'Средняя регулярность за 7 дней не ниже 85%',
+      targetLabel: `${weekAvg}% / 85%`,
+      unlocked: weekAvg >= 85 && active.length > 0,
+      progress: Math.min(1, weekAvg / 85),
+      icon: 'Lightning',
+    },
+  ];
+}
