@@ -3,6 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "description": "Cadence — спокойный трекер привычек (Desktop)",
+  "homepage": "https://blinoed-uwu.github.io/cadence-habits/",
   "main": "main.cjs",
   "author": "blinoed-UWU",
   "scripts": {
