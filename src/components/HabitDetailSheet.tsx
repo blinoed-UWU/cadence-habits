@@ -3,10 +3,8 @@ import {
   Archive,
   ArrowCounterClockwise,
   Check,
-  Fire,
   PencilSimple,
   Trash,
-  Trophy,
   X,
 } from '@phosphor-icons/react';
 import type { CompletionMap, FreezeMap, Habit, NotesMap } from '../types/habit';
@@ -93,7 +91,7 @@ export function HabitDetailSheet({
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true">
       <div
-        className="backdrop-enter fixed inset-0 bg-black/60"
+        className="backdrop-enter fixed inset-0 bg-black/65"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -101,14 +99,14 @@ export function HabitDetailSheet({
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px]"
               style={{ backgroundColor: bg, color: ink }}
             >
-              <Icon size={20} />
+              <Icon size={18} />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-[18px] font-semibold">{habit.name}</h2>
-              <p className="truncate text-[12.5px] text-[var(--text-secondary)]">
+              <h2 className="truncate text-[17px] font-medium">{habit.name}</h2>
+              <p className="truncate text-[12px] text-[var(--text-tertiary)]">
                 {TIME_OF_DAY_LABELS[habit.timeOfDay]} / {formatScheduleLabelRu(habit.scheduleDays)}
               </p>
             </div>
@@ -117,9 +115,9 @@ export function HabitDetailSheet({
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
+            className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-secondary)]"
           >
-            <X size={18} weight="bold" />
+            <X size={16} />
           </button>
         </div>
 
@@ -128,34 +126,28 @@ export function HabitDetailSheet({
             <p className="text-[14px] text-[var(--text-secondary)]">{habit.description}</p>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
-              <div className="flex items-center gap-1 text-[12px] text-[var(--text-secondary)]">
-                <Fire size={13} weight="fill" className="text-[#F59E0B]" />
-                Серия
-              </div>
-              <p className="tabular-nums mt-1 text-[22px] font-semibold">{currentStreak} дн.</p>
+          <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--bg-canvas)]">
+            <div className="p-3.5">
+              <div className="text-[12px] text-[var(--text-tertiary)]">Серия</div>
+              <p className="font-mono mt-1 text-[20px] font-medium">{currentStreak} дн.</p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
-              <div className="flex items-center gap-1 text-[12px] text-[var(--text-secondary)]">
-                <Trophy size={13} weight="fill" className="text-[var(--accent)]" />
-                Рекорд
-              </div>
-              <p className="tabular-nums mt-1 text-[22px] font-semibold">{longestStreak} дн.</p>
+            <div className="p-3.5">
+              <div className="text-[12px] text-[var(--text-tertiary)]">Рекорд</div>
+              <p className="font-mono mt-1 text-[20px] font-medium">{longestStreak} дн.</p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
-              <div className="text-[12px] text-[var(--text-secondary)]">За 30 дней</div>
-              <p className="tabular-nums mt-1 text-[22px] font-semibold">{rate30}%</p>
+            <div className="p-3.5">
+              <div className="text-[12px] text-[var(--text-tertiary)]">За 30 дней</div>
+              <p className="font-mono mt-1 text-[20px] font-medium">{rate30}%</p>
             </div>
-            <div className="rounded-xl bg-[var(--bg-subtle)] p-3.5">
-              <div className="text-[12px] text-[var(--text-secondary)]">Всего</div>
-              <p className="tabular-nums mt-1 text-[22px] font-semibold">{totalDays} дн.</p>
+            <div className="p-3.5">
+              <div className="text-[12px] text-[var(--text-tertiary)]">Всего</div>
+              <p className="font-mono mt-1 text-[20px] font-medium">{totalDays} дн.</p>
             </div>
           </div>
 
           <div>
-            <h3 className="mb-2.5 text-[13.5px] font-semibold">Последние 12 недель</h3>
-            <div className="overflow-x-auto rounded-xl border border-[var(--border)] p-3">
+            <h3 className="mb-2.5 text-[13.5px] font-medium">Последние 12 недель</h3>
+            <div className="overflow-x-auto rounded-[12px] border border-[var(--border)] bg-[var(--bg-canvas)] p-3">
               <div className="flex gap-1.5">
                 {heatmap.map((col, ci) => (
                   <div key={ci} className="grid grid-rows-7 gap-1.5">
@@ -188,11 +180,11 @@ export function HabitDetailSheet({
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="detail-note" className="text-[13.5px] font-semibold">
+              <label htmlFor="detail-note" className="text-[13.5px] font-medium">
                 Заметка на {formatShortDayRu(selectedDate)}
               </label>
               {saved && (
-                <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--success)]">
+                <span className="flex items-center gap-1 text-[12px] text-[var(--success)]">
                   <Check size={12} weight="bold" />
                   Сохранено
                 </span>
@@ -204,10 +196,10 @@ export function HabitDetailSheet({
               onChange={(e) => handleNote(e.target.value)}
               rows={3}
               maxLength={500}
-              placeholder="Короткая заметка о дне..."
-              className="w-full resize-none rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none"
+              placeholder="Короткая заметка о дне"
+              className="w-full resize-none rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)] focus:outline-none"
             />
-            <p className="mt-1 text-[11.5px] text-[var(--text-tertiary)]">
+            <p className="font-mono mt-1 text-[11px] text-[var(--text-tertiary)]">
               {formatHeaderDateRu(selectedDate)}
             </p>
           </div>
@@ -215,9 +207,9 @@ export function HabitDetailSheet({
 
         <div className="border-t border-[var(--border)] px-5 py-3.5">
           {confirmDelete ? (
-            <div className="flex items-center justify-between rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5">
+            <div className="flex items-center justify-between rounded-[8px] border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3.5 py-2.5">
               <span className="text-[13px] font-medium text-[var(--danger)]">Удалить привычку?</span>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-3">
                 <button type="button" onClick={() => setConfirmDelete(false)} className="text-[12.5px]">
                   Отмена
                 </button>
@@ -227,7 +219,7 @@ export function HabitDetailSheet({
                     onDelete(habit.id);
                     onClose();
                   }}
-                  className="rounded-full bg-[var(--danger)] px-3 py-1 text-[12.5px] font-medium text-white"
+                  className="rounded-[6px] bg-[var(--danger)] px-3 py-1 text-[12.5px] font-medium text-white"
                 >
                   Удалить
                 </button>
@@ -242,9 +234,9 @@ export function HabitDetailSheet({
                     onClose();
                     onEdit(habit);
                   }}
-                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium"
+                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 text-[13px] font-medium"
                 >
-                  <PencilSimple size={15} />
+                  <PencilSimple size={14} />
                   Изменить
                 </button>
                 <button
@@ -253,9 +245,9 @@ export function HabitDetailSheet({
                     onArchive(habit.id, !habit.archived);
                     onClose();
                   }}
-                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 text-[13px] font-medium"
+                  className="pressable hover-bg flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 text-[13px] font-medium"
                 >
-                  {habit.archived ? <ArrowCounterClockwise size={15} /> : <Archive size={15} />}
+                  {habit.archived ? <ArrowCounterClockwise size={14} /> : <Archive size={14} />}
                   {habit.archived ? 'Вернуть' : 'Архив'}
                 </button>
               </div>
@@ -263,7 +255,7 @@ export function HabitDetailSheet({
                 type="button"
                 onClick={() => setConfirmDelete(true)}
                 aria-label="Удалить"
-                className="pressable flex h-9 w-9 items-center justify-center rounded-full text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+                className="pressable flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--danger)] hover:bg-[var(--danger-soft)]"
               >
                 <Trash size={16} />
               </button>

@@ -17,7 +17,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     >
       <div
         key={toast.id}
-        className="toast-enter card-elevated pointer-events-auto flex max-w-[420px] items-center gap-3 rounded-full px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-primary)]"
+        className="toast-enter card-elevated pointer-events-auto flex max-w-[420px] items-center gap-3 rounded-[10px] px-4 py-2.5 text-[13.5px] font-medium text-[var(--text-primary)]"
       >
         <span className="truncate">{toast.text}</span>
         {toast.undoAction && (
@@ -27,7 +27,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
               toast.undoAction?.();
               onDismiss();
             }}
-            className="pressable shrink-0 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--accent)]"
+            className="pressable shrink-0 rounded-[6px] bg-[var(--accent-soft)] px-2.5 py-1 text-[12px] font-medium text-[var(--accent)]"
           >
             Отменить
           </button>
@@ -36,9 +36,9 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Закрыть"
-          className="pressable flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)]"
+          className="pressable hover-bg flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-[var(--text-secondary)]"
         >
-          <X size={13} weight="bold" />
+          <X size={14} />
         </button>
       </div>
     </div>

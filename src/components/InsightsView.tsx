@@ -9,10 +9,7 @@ import {
   SmileyMeh,
   SmileySad,
   SmileyWink,
-  Sparkle,
   Target,
-  TrendDown,
-  TrendUp,
   Trophy,
 } from '@phosphor-icons/react';
 import type {
@@ -39,7 +36,7 @@ import {
   getWeeklyReview,
 } from '../lib/analytics';
 import { formatMonthShortRu, formatShortDayRu, formatStreakRu } from '../lib/dates';
-import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
+import { HABIT_COLORS } from '../lib/theme';
 
 interface InsightsViewProps {
   habits: Habit[];
@@ -55,15 +52,14 @@ interface InsightsViewProps {
 }
 
 const WEEKDAY_AXIS = ['Пн', '', 'Ср', '', 'Пт', '', 'Вс'];
-
 const MILESTONE_ICONS = { Fire, CalendarCheck, Trophy, Target, Medal, Lightning };
 
-const MOOD_OPTIONS: { level: MoodLevel; label: string; Icon: typeof Smiley; color: string }[] = [
-  { level: 1, label: 'Тяжело', Icon: SmileySad, color: '#FF453A' },
-  { level: 2, label: 'Устало', Icon: SmileyBlank, color: '#F59E0B' },
-  { level: 3, label: 'Ровно', Icon: SmileyMeh, color: '#8E8E93' },
-  { level: 4, label: 'Хорошо', Icon: Smiley, color: '#0A84FF' },
-  { level: 5, label: 'Отлично', Icon: SmileyWink, color: '#30D158' },
+const MOOD_OPTIONS: { level: MoodLevel; label: string; Icon: typeof Smiley }[] = [
+  { level: 1, label: 'Тяжело', Icon: SmileySad },
+  { level: 2, label: 'Устало', Icon: SmileyBlank },
+  { level: 3, label: 'Ровно', Icon: SmileyMeh },
+  { level: 4, label: 'Хорошо', Icon: Smiley },
+  { level: 5, label: 'Отлично', Icon: SmileyWink },
 ];
 
 function getHeatColor(
@@ -73,18 +69,18 @@ function getHeatColor(
   frozen?: boolean
 ): string {
   if (isFuture) return 'transparent';
-  if (frozen) return isDark ? 'rgba(100, 210, 255, 0.55)' : 'rgba(2, 132, 199, 0.5)';
+  if (frozen) return isDark ? 'rgba(107, 163, 190, 0.65)' : 'rgba(59, 115, 144, 0.6)';
   if (level === 0) return 'var(--ring-track)';
   if (isDark) {
-    if (level === 1) return 'rgba(48, 209, 88, 0.25)';
-    if (level === 2) return 'rgba(48, 209, 88, 0.48)';
-    if (level === 3) return 'rgba(48, 209, 88, 0.72)';
-    return '#30D158';
+    if (level === 1) return 'rgba(94, 168, 122, 0.24)';
+    if (level === 2) return 'rgba(94, 168, 122, 0.45)';
+    if (level === 3) return 'rgba(94, 168, 122, 0.72)';
+    return '#D49A4A';
   }
-  if (level === 1) return 'rgba(36, 138, 61, 0.2)';
-  if (level === 2) return 'rgba(36, 138, 61, 0.42)';
-  if (level === 3) return 'rgba(36, 138, 61, 0.68)';
-  return '#248A3D';
+  if (level === 1) return 'rgba(47, 122, 77, 0.18)';
+  if (level === 2) return 'rgba(47, 122, 77, 0.38)';
+  if (level === 3) return 'rgba(47, 122, 77, 0.65)';
+  return '#9E6822';
 }
 
 export function InsightsView({
@@ -123,132 +119,204 @@ export function InsightsView({
     .sort((a, b) => b.rate30 - a.rate30);
 
   return (
-    <div className="view-enter space-y-4">
+    <div className="view-enter space-y-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Прогресс</h1>
-        <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
-          Статистика строится только по вашим реальным отметкам
+        <h1 className="text-[28px] font-medium leading-tight tracking-[-0.02em] md:text-[32px]">
+          Прогресс
+        </h1>
+        <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
+          Статистика строится исключительно по вашим реальным отметкам
         </p>
       </div>
 
-      {/* 4 KPI tiles */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Unified Ruled 4-Column KPI Strip */}
+      <div className="card grid grid-cols-2 divide-x divide-y divide-[var(--border)] overflow-hidden rounded-[12px] sm:grid-cols-4 sm:divide-y-0">
         {[
           { label: 'За 7 дней', value: `${avg7}%` },
           { label: 'За 30 дней', value: `${avg30}%` },
           { label: 'Лучшая серия', value: `${bestStreak} дн.` },
           { label: 'Всего отметок', value: String(totalCheckins) },
         ].map((kpi) => (
-          <div key={kpi.label} className="card rounded-2xl p-4">
-            <p className="text-[12px] text-[var(--text-secondary)]">{kpi.label}</p>
-            <p className="tabular-nums mt-1 text-[24px] font-semibold tracking-[-0.025em]">
+          <div key={kpi.label} className="px-4 py-4">
+            <p className="text-[12px] text-[var(--text-tertiary)]">{kpi.label}</p>
+            <p className="font-mono mt-1.5 text-[22px] font-medium tracking-[-0.02em] text-[var(--text-primary)]">
               {kpi.value}
             </p>
           </div>
         ))}
       </div>
 
-      {/* Rank XP & Weekly Review */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <section className="card rounded-2xl p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[12px] text-[var(--text-secondary)]">Уровень ритма</p>
-              <h2 className="mt-0.5 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em]">
-                <span>Ур. {rank.level} · {rank.title}</span>
-              </h2>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-              <Sparkle size={18} weight="fill" aria-hidden="true" />
+      {/* Asymmetric Main Band: Wide Heatmap + Narrow Rank/Weekly Column */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section className="card rounded-[12px] p-5">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+            <h2 className="text-[15px] font-medium">Активность за 16 недель</h2>
+            <span className="font-mono text-[11.5px] text-[var(--text-tertiary)]">
+              {hoveredCell && hoveredCell.isoDate <= todayIso
+                ? `${formatShortDayRu(hoveredCell.isoDate)}: ${
+                    hoveredCell.frozen
+                      ? 'заморозка'
+                      : `${hoveredCell.completedCount}/${hoveredCell.scheduledCount}`
+                  }`
+                : 'Наведите на клетку'}
             </span>
           </div>
 
-          <div className="mt-4">
-            <div className="flex items-baseline justify-between text-[12.5px]">
-              <span className="tabular-nums font-semibold text-[var(--text-primary)]">{rank.xp} XP</span>
-              <span className="tabular-nums text-[var(--text-secondary)]">
-                {rank.nextLevelXp !== null ? `Ещё ${rank.remainingXp} XP` : 'Максимум'}
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-              <div
-                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
-                style={{ width: `${Math.round(rank.progress * 100)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[11.5px] text-[var(--text-tertiary)]">
-            <span className="tabular-nums">Отметок: {rank.completedCheckins}</span>
-            <span className="tabular-nums">Идеальных: {rank.perfectDays}</span>
-            <span className="tabular-nums">Фокус: {rank.focusMinutesTotal} мин</span>
-          </div>
-        </section>
-
-        <section className="card rounded-2xl p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-[12px] text-[var(--text-secondary)]">Итоги недели</p>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <h2 className="tabular-nums text-[22px] font-semibold tracking-[-0.025em]">
-                  {weekly.currentRate}%
-                </h2>
-                {weekly.deltaRate !== null && (
-                  <span
-                    className={`tabular-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${
-                      weekly.deltaRate > 0
-                        ? 'bg-[var(--success-soft)] text-[var(--success)]'
-                        : weekly.deltaRate < 0
-                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {weekly.deltaRate > 0 ? (
-                      <TrendUp size={11} weight="bold" aria-hidden="true" />
-                    ) : weekly.deltaRate < 0 ? (
-                      <TrendDown size={11} weight="bold" aria-hidden="true" />
-                    ) : null}
-                    {weekly.deltaRate > 0 ? `+${weekly.deltaRate}%` : `${weekly.deltaRate}%`}
-                  </span>
-                )}
+          <div className="mt-4 overflow-x-auto pb-1">
+            <div className="inline-flex flex-col gap-1">
+              <div className="flex pl-6">
+                {heatmap.map((col, idx) => {
+                  const firstDay = col[0].isoDate;
+                  const prev = idx > 0 ? heatmap[idx - 1][0].isoDate : null;
+                  const show = !prev || formatMonthShortRu(firstDay) !== formatMonthShortRu(prev);
+                  return (
+                    <span
+                      key={idx}
+                      className="font-mono mr-1.5 w-[16px] shrink-0 text-[9.5px] whitespace-nowrap text-[var(--text-tertiary)]"
+                    >
+                      {show ? formatMonthShortRu(firstDay) : ''}
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex gap-1.5">
+                <div className="grid w-5 grid-rows-7 gap-1.5 text-[10px] text-[var(--text-tertiary)]">
+                  {WEEKDAY_AXIS.map((lbl, idx) => (
+                    <span key={idx} className="flex h-[16px] items-center">
+                      {lbl}
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-1.5">
+                  {heatmap.map((col, ci) => (
+                    <div key={ci} className="grid grid-rows-7 gap-1.5">
+                      {col.map((cell) => {
+                        const future = cell.isoDate > todayIso;
+                        return (
+                          <button
+                            key={cell.isoDate}
+                            type="button"
+                            disabled={future}
+                            onMouseEnter={() => setHoveredCell(cell)}
+                            onMouseLeave={() => setHoveredCell(null)}
+                            onFocus={() => setHoveredCell(cell)}
+                            aria-label={formatShortDayRu(cell.isoDate)}
+                            className="h-[16px] w-[16px] rounded-[4px]"
+                            style={{
+                              backgroundColor: getHeatColor(cell.level, future, isDark, cell.frozen),
+                              border: future ? '1px dashed var(--border)' : 'none',
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-            <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
-              {weekly.completedCount}/{weekly.scheduledCount}
-            </span>
           </div>
 
-          <div className="mt-3.5 space-y-1.5 text-[12.5px] text-[var(--text-secondary)]">
-            <p className="tabular-nums">
-              Фокус за 7 дней:{' '}
-              <span className="font-semibold text-[var(--text-primary)]">
-                {weekly.focusMinutes} мин
-              </span>
-            </p>
-            <p className="truncate">
-              Лучшая привычка:{' '}
-              <span className="font-semibold text-[var(--text-primary)]">
-                {weekly.topHabit
-                  ? `${weekly.topHabit.name} (${weekly.topHabit.completedCount})`
-                  : 'пока нет данных'}
-              </span>
-            </p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-[11.5px] text-[var(--text-tertiary)]">
+            <span>Меньше</span>
+            <div className="flex items-center gap-1.5">
+              {[0, 1, 2, 3, 4].map((lvl) => (
+                <span
+                  key={lvl}
+                  className="h-3 w-3 rounded-[3px]"
+                  style={{ backgroundColor: getHeatColor(lvl as HeatmapCell['level'], false, isDark) }}
+                />
+              ))}
+              <span className="ml-2">100% — латунь</span>
+            </div>
           </div>
         </section>
+
+        <div className="flex flex-col gap-4">
+          <section className="card rounded-[12px] p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <p className="text-[12px] text-[var(--text-tertiary)]">Уровень ритма</p>
+                <h2 className="mt-0.5 text-[20px] font-medium tracking-[-0.015em]">
+                  Ур. {rank.level} {rank.title}
+                </h2>
+              </div>
+              <span className="font-mono text-[13px] text-[var(--accent)]">{rank.xp} XP</span>
+            </div>
+
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+              <div
+                className="h-full origin-left rounded-[2px] bg-[var(--accent)] transition-[transform] duration-300 ease-out"
+                style={{ transform: `scaleX(${rank.progress})` }}
+              />
+            </div>
+
+            <div className="mt-2 flex items-center justify-between text-[12px] text-[var(--text-tertiary)]">
+              <span className="font-mono">
+                {rank.nextLevelXp !== null ? `Осталось ${rank.remainingXp} XP` : 'Максимум'}
+              </span>
+              <span className="font-mono">Фокус {rank.focusMinutesTotal}м</span>
+            </div>
+          </section>
+
+          <section className="card flex-1 rounded-[12px] p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[15px] font-medium">Итоги недели</h2>
+              <span className="font-mono text-[12px] text-[var(--text-tertiary)]">
+                {weekly.completedCount}/{weekly.scheduledCount}
+              </span>
+            </div>
+
+            <div className="mt-3 flex items-baseline gap-2.5">
+              <span className="font-mono text-[28px] font-medium leading-none">
+                {weekly.currentRate}%
+              </span>
+              {weekly.deltaRate !== null && (
+                <span
+                  className={`font-mono text-[12px] ${
+                    weekly.deltaRate > 0
+                      ? 'text-[var(--success)]'
+                      : weekly.deltaRate < 0
+                        ? 'text-[var(--danger)]'
+                        : 'text-[var(--text-tertiary)]'
+                  }`}
+                >
+                  {weekly.deltaRate > 0 ? `+${weekly.deltaRate}%` : `${weekly.deltaRate}%`} к прошлой неделе
+                </span>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-1.5 border-t border-[var(--border)] pt-3 text-[13px] text-[var(--text-secondary)]">
+              <div className="flex justify-between gap-2">
+                <span>Фокус за 7 дней</span>
+                <span className="font-mono text-[12px] text-[var(--text-primary)]">
+                  {weekly.focusMinutes} мин
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Лучшая привычка</span>
+                <span className="truncate font-medium text-[var(--text-primary)]">
+                  {weekly.topHabit
+                    ? `${weekly.topHabit.name} (${weekly.topHabit.completedCount})`
+                    : 'пока нет'}
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
 
-      {/* Daily Mood Check-in */}
-      <section className="card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+      {/* Daily Mood Strip */}
+      <section className="card flex flex-wrap items-center justify-between gap-3 rounded-[12px] px-5 py-4">
         <div>
-          <h2 className="text-[14.5px] font-semibold">Самочувствие сегодня</h2>
-          <p className="text-[12.5px] text-[var(--text-secondary)]">
+          <h2 className="text-[14.5px] font-medium">Самочувствие сегодня</h2>
+          <p className="text-[12.5px] text-[var(--text-tertiary)]">
             {moodInsights.recordedDays > 0 && moodInsights.highMoodRate !== null
               ? `В хорошие дни вы закрываете ${moodInsights.highMoodRate}% привычек`
-              : 'Отмечайте состояние для статистики'}
+              : 'Отмечайте состояние, чтобы видеть связь с регулярностью'}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          {MOOD_OPTIONS.map(({ level, label, Icon, color }) => {
+        <div className="flex items-center gap-1">
+          {MOOD_OPTIONS.map(({ level, label, Icon }) => {
             const selected = currentMood === level;
             return (
               <button
@@ -258,115 +326,47 @@ export function InsightsView({
                 aria-pressed={selected}
                 title={label}
                 onClick={() => onSetMood(selected ? null : level)}
-                className="pressable flex h-9 w-9 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor: selected ? `${color}22` : 'var(--bg-subtle)',
-                  color: selected ? color : 'var(--text-secondary)',
-                  boxShadow: selected ? `inset 0 0 0 1.5px ${color}` : 'none',
-                }}
+                className={`pressable flex h-9 w-9 items-center justify-center rounded-[8px] border ${
+                  selected
+                    ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-transparent bg-[var(--bg-canvas)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <Icon size={20} weight={selected ? 'fill' : 'regular'} />
+                <Icon size={19} weight={selected ? 'fill' : 'regular'} />
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* 16-week heatmap */}
-      <section className="card rounded-2xl p-4 sm:p-5">
-        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-          <h2 className="text-[15px] font-semibold">Активность за 16 недель</h2>
-          <span className="tabular-nums text-[12px] text-[var(--text-secondary)]">
-            {hoveredCell && hoveredCell.isoDate <= todayIso
-              ? `${formatShortDayRu(hoveredCell.isoDate)}: ${
-                  hoveredCell.frozen
-                    ? 'заморозка'
-                    : `${hoveredCell.completedCount}/${hoveredCell.scheduledCount}`
-                }`
-              : 'Наведите на клетку'}
-          </span>
+      {/* 14-day Momentum Bars */}
+      <section className="card rounded-[12px] p-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-medium">Последние 14 дней</h2>
+          <span className="font-mono text-[11.5px] text-[var(--text-tertiary)]">0–100%</span>
         </div>
-
-        <div className="mt-4 overflow-x-auto pb-1">
-          <div className="inline-flex flex-col gap-1">
-            <div className="flex pl-6">
-              {heatmap.map((col, idx) => {
-                const firstDay = col[0].isoDate;
-                const prev = idx > 0 ? heatmap[idx - 1][0].isoDate : null;
-                const show = !prev || formatMonthShortRu(firstDay) !== formatMonthShortRu(prev);
-                return (
-                  <span
-                    key={idx}
-                    className="mr-1.5 w-[18px] shrink-0 text-[10px] whitespace-nowrap text-[var(--text-tertiary)]"
-                  >
-                    {show ? formatMonthShortRu(firstDay) : ''}
-                  </span>
-                );
-              })}
-            </div>
-            <div className="flex gap-1.5">
-              <div className="grid w-5 grid-rows-7 gap-1.5 text-[10px] text-[var(--text-tertiary)]">
-                {WEEKDAY_AXIS.map((lbl, idx) => (
-                  <span key={idx} className="flex h-[18px] items-center">
-                    {lbl}
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-1.5">
-                {heatmap.map((col, ci) => (
-                  <div key={ci} className="grid grid-rows-7 gap-1.5">
-                    {col.map((cell) => {
-                      const future = cell.isoDate > todayIso;
-                      return (
-                        <button
-                          key={cell.isoDate}
-                          type="button"
-                          disabled={future}
-                          onMouseEnter={() => setHoveredCell(cell)}
-                          onMouseLeave={() => setHoveredCell(null)}
-                          onFocus={() => setHoveredCell(cell)}
-                          aria-label={formatShortDayRu(cell.isoDate)}
-                          className="h-[18px] w-[18px] rounded-[4px]"
-                          style={{
-                            backgroundColor: getHeatColor(cell.level, future, isDark, cell.frozen),
-                            border: future ? '1px dashed var(--border)' : 'none',
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 14-day bars */}
-      <section className="card rounded-2xl p-4 sm:p-5">
-        <h2 className="text-[15px] font-semibold">Последние 14 дней</h2>
-        <div className="mt-4 flex h-[132px] items-end justify-between gap-1.5">
+        <div className="mt-5 flex h-[136px] items-end justify-between gap-1.5">
           {momentum.map((pt, idx) => {
             const h = pt.scheduledCount === 0 ? 4 : Math.max(6, pt.percentage);
             return (
-              <div key={pt.isoDate} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+              <div key={pt.isoDate} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
                 <div className="flex w-full flex-1 items-end justify-center">
                   <div
-                    className="w-full max-w-[18px] rounded-t"
+                    className="w-full max-w-[20px] rounded-t-[4px]"
                     style={{
                       height: `${h}%`,
                       backgroundColor: pt.frozen
                         ? 'var(--frost)'
                         : pt.percentage >= 100 && pt.scheduledCount > 0
-                          ? 'var(--success-fill)'
+                          ? 'var(--accent)'
                           : pt.percentage === 0
                             ? 'var(--ring-track)'
-                            : 'var(--accent)',
+                            : 'var(--success-fill)',
                     }}
                     title={`${pt.label}: ${pt.percentage}%`}
                   />
                 </div>
-                <span className="tabular-nums h-3.5 text-[9.5px] leading-none text-[var(--text-tertiary)]">
+                <span className="font-mono h-3.5 text-[9.5px] leading-none text-[var(--text-tertiary)]">
                   {idx % 2 === 1 || idx === momentum.length - 1 ? pt.label.split(' ')[0] : '\u00A0'}
                 </span>
               </div>
@@ -375,44 +375,48 @@ export function InsightsView({
         </div>
       </section>
 
-      {/* Per-habit consistency */}
+      {/* Per-habit Ruled Consistency List */}
       {habitStats.length > 0 && (
-        <section className="card rounded-2xl p-4 sm:p-5">
-          <h2 className="text-[15px] font-semibold">По привычкам (30 дней)</h2>
-          <div className="mt-3 space-y-3">
+        <section className="card overflow-hidden rounded-[12px]">
+          <div className="border-b border-[var(--border)] px-5 py-3.5">
+            <h2 className="text-[15px] font-medium">По привычкам за 30 дней</h2>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
             {habitStats.map(({ habit, rate30, streak }) => {
-              const Icon = HABIT_ICON_COMPONENTS[habit.icon];
               const color = HABIT_COLORS[habit.color];
-              const ink = isDark ? color.darkInk : color.ink;
-              const bg = isDark ? color.darkSoftBg : color.softBg;
               return (
                 <button
                   key={habit.id}
                   type="button"
                   onClick={() => onOpenDetail(habit.id)}
-                  className="pressable hover-bg -mx-2 flex w-[calc(100%+16px)] items-center gap-3 rounded-xl px-2 py-1.5 text-left"
+                  className="pressable flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-[var(--bg-hover)]"
                 >
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: bg, color: ink }}
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: color.swatch }}
                     aria-hidden="true"
-                  >
-                    <Icon size={16} />
-                  </span>
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate text-[14px] font-medium">{habit.name}</span>
-                      <span className="tabular-nums text-[12.5px] font-semibold">{rate30}%</span>
+                      <span className="font-mono text-[12px] text-[var(--text-primary)]">
+                        {rate30}%
+                      </span>
                     </div>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${rate30}%`, backgroundColor: color.swatch }}
-                      />
+                    <div className="mt-1.5 flex items-center gap-3">
+                      <div className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+                        <div
+                          className="h-full origin-left rounded-[2px]"
+                          style={{
+                            transform: `scaleX(${Math.max(0, Math.min(1, rate30 / 100))})`,
+                            backgroundColor: color.swatch,
+                          }}
+                        />
+                      </div>
+                      <span className="font-mono shrink-0 text-[11px] text-[var(--text-tertiary)]">
+                        {formatStreakRu(streak)}
+                      </span>
                     </div>
-                    <span className="mt-0.5 block text-[11px] text-[var(--text-tertiary)]">
-                      Серия: {formatStreakRu(streak)}
-                    </span>
                   </div>
                 </button>
               );
@@ -422,40 +426,38 @@ export function InsightsView({
       )}
 
       {/* Milestones */}
-      <section className="card rounded-2xl p-4 sm:p-5">
+      <section className="card rounded-[12px] p-5">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[15px] font-semibold">Достижения</h2>
-          <span className="tabular-nums text-[12px] text-[var(--text-secondary)]">
-            {milestones.filter((m) => m.unlocked).length} / {milestones.length}
+          <h2 className="text-[15px] font-medium">Достижения</h2>
+          <span className="font-mono text-[12px] text-[var(--text-tertiary)]">
+            {milestones.filter((m) => m.unlocked).length}/{milestones.length}
           </span>
         </div>
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {milestones.map((m) => {
             const Icon = MILESTONE_ICONS[m.icon];
             return (
               <div
                 key={m.id}
-                className={`flex items-center gap-3 rounded-xl border p-3 ${
+                className={`flex items-start gap-3 rounded-[10px] border p-3.5 ${
                   m.unlocked
                     ? 'border-[var(--accent)]/35 bg-[var(--accent-soft)]'
-                    : 'border-[var(--border)] bg-transparent opacity-70'
+                    : 'border-[var(--border)] bg-[var(--bg-canvas)] opacity-75'
                 }`}
               >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                    m.unlocked ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <Icon size={17} weight={m.unlocked ? 'fill' : 'regular'} />
-                </span>
+                <Icon
+                  size={17}
+                  weight={m.unlocked ? 'fill' : 'regular'}
+                  className={`mt-0.5 shrink-0 ${m.unlocked ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}`}
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[13.5px] font-semibold">{m.title}</span>
-                    <span className="tabular-nums text-[11.5px] text-[var(--text-secondary)]">
+                    <span className="truncate text-[13.5px] font-medium">{m.title}</span>
+                    <span className="font-mono shrink-0 text-[11px] text-[var(--text-tertiary)]">
                       {m.targetLabel}
                     </span>
                   </div>
-                  <p className="truncate text-[12px] text-[var(--text-secondary)]">{m.description}</p>
+                  <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">{m.description}</p>
                 </div>
               </div>
             );

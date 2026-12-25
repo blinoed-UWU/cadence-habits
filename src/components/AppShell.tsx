@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import {
   ArrowLeft,
   ChartBar,
-  CheckCircle,
-  Gear,
+  CheckSquare,
+  GearSix,
   Plus,
   Timer,
 } from '@phosphor-icons/react';
@@ -20,12 +20,40 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: { id: ViewTab; label: string; Icon: typeof CheckCircle }[] = [
-  { id: 'today', label: 'Сегодня', Icon: CheckCircle },
-  { id: 'focus', label: 'Фокус', Icon: Timer },
-  { id: 'insights', label: 'Прогресс', Icon: ChartBar },
-  { id: 'manage', label: 'Настройки', Icon: Gear },
+const NAV_ITEMS: { id: ViewTab; label: string; Icon: typeof CheckSquare; keycap: string }[] = [
+  { id: 'today', label: 'Сегодня', Icon: CheckSquare, keycap: '1' },
+  { id: 'focus', label: 'Фокус', Icon: Timer, keycap: '2' },
+  { id: 'insights', label: 'Прогресс', Icon: ChartBar, keycap: '3' },
+  { id: 'manage', label: 'Настройки', Icon: GearSix, keycap: '4' },
 ];
+
+export function BrandMark({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
+      <circle cx="14" cy="14" r="10.5" stroke="var(--border-strong)" strokeWidth="2.4" />
+      <circle
+        cx="14"
+        cy="14"
+        r="10.5"
+        stroke="var(--accent)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeDasharray="44 22"
+        transform="rotate(-90 14 14)"
+      />
+      <circle
+        cx="14"
+        cy="14"
+        r="5.5"
+        stroke="var(--success)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeDasharray="24 11"
+        transform="rotate(-90 14 14)"
+      />
+    </svg>
+  );
+}
 
 export function AppShell({
   activeTab,
@@ -36,107 +64,34 @@ export function AppShell({
   onBackToShowcase,
   children,
 }: AppShellProps) {
-  const ringSize = 40;
-  const stroke = 3.5;
-  const radius = (ringSize - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const offset = circ * (1 - summary.progressRatio);
-  const ringColor = summary.percentage >= 100 && summary.scheduledCount > 0 ? 'var(--success-fill)' : 'var(--accent)';
+  const isComplete = summary.scheduledCount > 0 && summary.completedCount === summary.scheduledCount;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] md:flex-row">
-      {/* Desktop Sidebar (PC >= 768px) */}
-      <aside className="hidden w-[236px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] p-4 md:sticky md:top-0 md:flex md:h-dvh">
-        {/* Brand */}
-        <div className="flex items-center justify-between px-2 py-1.5">
+      {/* Desktop Left Rail (224px) */}
+      <aside className="hidden w-[224px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] p-4 md:sticky md:top-0 md:flex md:h-dvh">
+        {/* Wordmark */}
+        <div className="flex h-9 items-center justify-between px-2">
           <div className="flex items-center gap-2.5">
-            <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="var(--ring-track)" strokeWidth="3" />
-              <circle
-                cx="14"
-                cy="14"
-                r="11"
-                stroke="var(--accent)"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray="52 18"
-                transform="rotate(-90 14 14)"
-              />
-              <circle
-                cx="14"
-                cy="14"
-                r="6"
-                stroke="var(--success-fill)"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                strokeDasharray="28 10"
-                transform="rotate(-90 14 14)"
-              />
-            </svg>
-            <span className="text-[15.5px] font-semibold tracking-[-0.02em]">Cadence</span>
+            <BrandMark size={20} />
+            <span className="text-[15.5px] font-medium tracking-[-0.015em]">Cadence</span>
           </div>
           {onBackToShowcase && (
             <button
               type="button"
               onClick={onBackToShowcase}
-              aria-label="На страницу обзора"
-              title="Обзор и загрузка"
-              className="pressable hover-bg flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              aria-label="На сайт обзора"
+              title="На сайт обзора"
+              className="pressable hover-bg flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
             >
-              <ArrowLeft size={15} weight="bold" />
+              <ArrowLeft size={15} />
             </button>
           )}
         </div>
 
-        {/* Compact Daily Ring Card */}
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3">
-          <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} className="shrink-0">
-            <circle cx={ringSize / 2} cy={ringSize / 2} r={radius} fill="none" stroke="var(--ring-track)" strokeWidth={stroke} />
-            {summary.progressRatio > 0 && (
-              <circle
-                cx={ringSize / 2}
-                cy={ringSize / 2}
-                r={radius}
-                fill="none"
-                stroke={ringColor}
-                strokeWidth={stroke}
-                strokeLinecap="round"
-                strokeDasharray={circ}
-                strokeDashoffset={offset}
-                transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
-                className="ring-progress"
-              />
-            )}
-          </svg>
-          <div className="min-w-0">
-            <p className="tabular-nums text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
-              {summary.percentage}%
-            </p>
-            <p className="tabular-nums text-[12px] text-[var(--text-secondary)]">
-              {summary.completedCount} из {summary.scheduledCount} сегодня
-            </p>
-          </div>
-        </div>
-
-        {/* Compact Rank & XP Bar */}
-        <div className="mt-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
-            <span className="truncate font-semibold text-[var(--text-primary)]">
-              Ур. {rank.level} · {rank.title}
-            </span>
-            <span className="tabular-nums text-[var(--text-tertiary)]">{rank.xp} XP</span>
-          </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-            <div
-              className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
-              style={{ width: `${Math.round(rank.progress * 100)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <nav aria-label="Основная навигация" className="mt-5 flex-1 space-y-1">
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+        {/* Navigation (36px rows, aligned 16px icons, 4px gap) */}
+        <nav aria-label="Основная навигация" className="mt-6 flex-1 space-y-1">
+          {NAV_ITEMS.map(({ id, label, Icon, keycap }) => {
             const active = activeTab === id;
             return (
               <button
@@ -145,67 +100,96 @@ export function AppShell({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onChangeTab(id)}
-                className={`pressable flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] font-medium ${
+                className={`pressable flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] font-medium ${
                   active
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--border)]'
+                    ? 'surface-active text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover-bg hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon
-                  size={18}
+                  size={16}
                   weight={active ? 'fill' : 'regular'}
-                  className={active ? 'text-[var(--accent)]' : ''}
+                  className={`shrink-0 ${active ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}`}
                   aria-hidden="true"
                 />
-                <span>{label}</span>
+                <span className="flex-1 truncate text-left">{label}</span>
+                <kbd className="keycap hidden lg:inline-block">{keycap}</kbd>
               </button>
             );
           })}
         </nav>
 
-        {/* Bottom Actions */}
-        <button
-          type="button"
-          onClick={onNewHabit}
-          className="pressable flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-[13.5px] font-semibold text-white hover:bg-[var(--accent-hover)]"
-        >
-          <Plus size={15} weight="bold" aria-hidden="true" />
-          <span>Новая привычка</span>
-        </button>
+        {/* Bottom Rhythm Readout */}
+        <div className="space-y-3 border-t border-[var(--border)] pt-4">
+          <div className="px-1">
+            <div className="flex items-baseline justify-between gap-2 text-[12px]">
+              <span className="text-[var(--text-secondary)]">День</span>
+              <span className="font-mono text-[11.5px] text-[var(--text-primary)]">
+                {summary.completedCount}/{summary.scheduledCount}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+              <div
+                className="h-full origin-left rounded-[2px] transition-[transform] duration-300 ease-out"
+                style={{
+                  transform: `scaleX(${summary.progressRatio})`,
+                  backgroundColor: isComplete ? 'var(--success-fill)' : 'var(--accent)',
+                }}
+              />
+            </div>
+          </div>
 
-        <p className="mt-3 px-2 text-center text-[11.5px] text-[var(--text-tertiary)]">
-          Cadence v{APP_VERSION}
-        </p>
+          <div className="px-1">
+            <div className="flex items-baseline justify-between gap-2 text-[12px]">
+              <span className="truncate text-[var(--text-secondary)]">
+                Ур. {rank.level} {rank.title}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-tertiary)]">
+                {rank.xp}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+              <div
+                className="h-full origin-left rounded-[2px] bg-[var(--text-secondary)] transition-[transform] duration-300 ease-out"
+                style={{ transform: `scaleX(${rank.progress})` }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onNewHabit}
+            className="pressable flex h-9 w-full items-center justify-between rounded-[8px] bg-[var(--text-primary)] px-3 text-[13.5px] font-medium text-[var(--bg-canvas)] hover:opacity-92"
+          >
+            <span className="flex items-center gap-2">
+              <Plus size={15} weight="bold" aria-hidden="true" />
+              Новая привычка
+            </span>
+            <kbd className="font-mono text-[10px] opacity-55">N</kbd>
+          </button>
+
+          <p className="font-mono px-1 text-[10.5px] text-[var(--text-tertiary)]">
+            v{APP_VERSION}
+          </p>
+        </div>
       </aside>
 
       {/* Mobile Compact Header (< 768px) */}
       <header className="safe-top sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--bg-bar)] md:hidden">
-        <div className="flex h-[52px] items-center justify-between gap-2 px-4">
-          <div className="flex items-center gap-2">
+        <div className="flex h-12 items-center justify-between gap-2 px-4">
+          <div className="flex items-center gap-2.5">
             {onBackToShowcase && (
               <button
                 type="button"
                 onClick={onBackToShowcase}
-                aria-label="На страницу обзора"
-                className="pressable flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)]"
+                aria-label="На сайт обзора"
+                className="pressable flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-secondary)]"
               >
-                <ArrowLeft size={17} weight="bold" />
+                <ArrowLeft size={16} />
               </button>
             )}
-            <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="var(--ring-track)" strokeWidth="3.2" />
-              <circle
-                cx="14"
-                cy="14"
-                r="11"
-                stroke={ringColor}
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeDasharray="52 18"
-                transform="rotate(-90 14 14)"
-              />
-            </svg>
-            <span className="text-[15px] font-semibold tracking-[-0.015em]">
+            <BrandMark size={18} />
+            <span className="text-[15px] font-medium">
               {NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Cadence'}
             </span>
           </div>
@@ -214,25 +198,25 @@ export function AppShell({
             type="button"
             onClick={onNewHabit}
             aria-label="Новая привычка"
-            className="pressable flex h-9 items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-[13px] font-semibold text-white"
+            className="pressable flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--text-primary)] px-3 text-[13px] font-medium text-[var(--bg-canvas)]"
           >
-            <Plus size={15} weight="bold" aria-hidden="true" />
+            <Plus size={14} weight="bold" aria-hidden="true" />
             <span>Добавить</span>
           </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-[760px] flex-1 px-4 pt-4 pb-24 md:px-8 md:pt-8 md:pb-12">
+      {/* Main Content Area */}
+      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 pt-5 pb-24 md:px-8 md:pt-8 md:pb-12">
         {children}
       </main>
 
-      {/* Mobile Solid Bottom Tab Bar (< 768px) — zero blur lag, zero overlap */}
+      {/* Mobile Bottom Tab Bar (< 768px) */}
       <nav
         aria-label="Мобильная навигация"
         className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--bg-bar)] md:hidden"
       >
-        <div className="grid h-[58px] grid-cols-4">
+        <div className="grid h-14 grid-cols-4">
           {NAV_ITEMS.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             return (
@@ -242,12 +226,23 @@ export function AppShell({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onChangeTab(id)}
-                className={`pressable flex flex-col items-center justify-center gap-0.5 ${
-                  active ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+                className={`pressable relative flex flex-col items-center justify-center gap-1 ${
+                  active ? 'text-[var(--text-primary)]' : 'text-[var(--text-tertiary)]'
                 }`}
               >
-                <Icon size={21} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
-                <span className="text-[10.5px] font-medium leading-none">{label}</span>
+                {active && (
+                  <span
+                    className="absolute top-0 left-1/2 h-[2px] w-8 -translate-x-1/2 rounded-b-[2px] bg-[var(--accent)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon
+                  size={18}
+                  weight={active ? 'fill' : 'regular'}
+                  className={active ? 'text-[var(--accent)]' : ''}
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] leading-none">{label}</span>
               </button>
             );
           })}

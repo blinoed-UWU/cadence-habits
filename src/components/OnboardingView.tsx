@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Check, Plus, ShieldCheck } from '@phosphor-icons/react';
 import type { HabitDraft } from '../types/habit';
-import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
+import { HABIT_COLORS } from '../lib/theme';
+import { BrandMark } from './AppShell';
 
 interface OnboardingViewProps {
   onComplete: (drafts: HabitDraft[]) => void;
@@ -11,7 +12,7 @@ interface OnboardingViewProps {
 const SUGGESTIONS: HabitDraft[] = [
   {
     name: 'Вода',
-    description: 'Поддерживать водный баланс',
+    description: 'Водный баланс',
     kind: 'counter',
     target: 8,
     unit: 'стак.',
@@ -44,7 +45,7 @@ const SUGGESTIONS: HabitDraft[] = [
   },
   {
     name: 'Пробежка',
-    description: 'Лёгкий бег или быстрый шаг',
+    description: 'Лёгкий бег или шаг',
     kind: 'boolean',
     target: 1,
     unit: '',
@@ -55,7 +56,7 @@ const SUGGESTIONS: HabitDraft[] = [
   },
   {
     name: 'Английский',
-    description: 'Слова, чтение или подкаст',
+    description: 'Слова или подкаст',
     kind: 'boolean',
     target: 1,
     unit: '',
@@ -66,7 +67,7 @@ const SUGGESTIONS: HabitDraft[] = [
   },
   {
     name: 'Осознанность',
-    description: 'Спокойное дыхание 10 минут',
+    description: 'Дыхание 10 минут',
     kind: 'boolean',
     target: 1,
     unit: '',
@@ -88,7 +89,7 @@ const SUGGESTIONS: HabitDraft[] = [
   },
   {
     name: 'Фокус-работа',
-    description: 'Глубокая сессия без уведомлений',
+    description: 'Сессия без уведомлений',
     kind: 'counter',
     target: 25,
     unit: 'мин',
@@ -96,17 +97,6 @@ const SUGGESTIONS: HabitDraft[] = [
     icon: 'Code',
     timeOfDay: 'afternoon',
     scheduleDays: [1, 2, 3, 4, 5],
-  },
-  {
-    name: 'Дневник',
-    description: 'Пара строк итогов дня',
-    kind: 'boolean',
-    target: 1,
-    unit: '',
-    color: 'rose',
-    icon: 'PencilSimple',
-    timeOfDay: 'evening',
-    scheduleDays: [0, 1, 2, 3, 4, 5, 6],
   },
   {
     name: 'Без сахара',
@@ -148,120 +138,89 @@ export function OnboardingView({ onComplete, onAddCustom }: OnboardingViewProps)
 
   return (
     <div className="safe-top safe-bottom flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <div className="mx-auto flex w-full max-w-[540px] flex-1 flex-col justify-center px-5 py-10">
-        {/* Brand */}
+      <div className="mx-auto flex w-full max-w-[600px] flex-1 flex-col justify-center px-5 py-10">
         <div className="mb-8 flex items-center gap-2.5">
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <circle cx="14" cy="14" r="11" stroke="var(--ring-track)" strokeWidth="2.8" />
-            <circle
-              cx="14"
-              cy="14"
-              r="11"
-              stroke="var(--accent)"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeDasharray="52 18"
-              transform="rotate(-90 14 14)"
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r="6"
-              stroke="var(--success)"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeDasharray="28 10"
-              transform="rotate(-90 14 14)"
-            />
-          </svg>
-          <span className="text-[16px] font-semibold tracking-[-0.02em]">Cadence</span>
+          <BrandMark size={22} />
+          <span className="text-[16px] font-medium tracking-[-0.015em]">Cadence</span>
         </div>
 
-        <h1 className="text-[30px] font-semibold leading-[1.12] tracking-[-0.03em] sm:text-[34px]">
+        <h1 className="text-[30px] font-medium leading-[1.12] tracking-[-0.025em] sm:text-[36px]">
           Соберите свой день
         </h1>
-        <p className="mt-2.5 text-[15px] leading-relaxed text-[var(--text-secondary)]">
-          Выберите привычки, с которых хотите начать — ничего не добавлено заранее. Остальное
-          всегда можно настроить позже.
+        <p className="mt-2.5 max-w-[46ch] text-[15px] leading-relaxed text-[var(--text-secondary)]">
+          Выберите привычки, с которых хотите начать. Ничего не добавлено заранее, список всегда можно изменить.
         </p>
 
-        {/* Optional Chips (0 pre-selected!) */}
-        <div className="mt-7 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {SUGGESTIONS.map((item) => {
-            const Icon = HABIT_ICON_COMPONENTS[item.icon];
-            const color = HABIT_COLORS[item.color];
-            const isSelected = selected.includes(item.name);
-            return (
-              <button
-                key={item.name}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => toggle(item.name)}
-                className={`pressable flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left ${
-                  isSelected
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg-surface)] hover-bg'
-                }`}
-              >
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    backgroundColor: isSelected ? color.swatch : 'var(--bg-subtle)',
-                    color: isSelected ? '#ffffff' : color.swatch,
-                  }}
-                  aria-hidden="true"
+        {/* Clean Ruled 2-column Checklist (0 pre-selected) */}
+        <div className="card mt-7 overflow-hidden rounded-[12px]">
+          <div className="grid grid-cols-1 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-x">
+            {SUGGESTIONS.map((item) => {
+              const color = HABIT_COLORS[item.color];
+              const isSelected = selected.includes(item.name);
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggle(item.name)}
+                  className={`pressable flex min-h-[58px] items-center gap-3 px-4 py-3 text-left ${
+                    isSelected ? 'bg-[var(--bg-elevated)]' : 'hover-bg'
+                  }`}
                 >
-                  {isSelected ? (
-                    <Check size={17} weight="bold" />
-                  ) : item.kind === 'quit' ? (
-                    <ShieldCheck size={18} weight="duotone" />
-                  ) : (
-                    <Icon size={18} />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-medium text-[var(--text-primary)]">
-                    {item.name}
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border transition-colors"
+                    style={{
+                      backgroundColor: isSelected ? color.swatch : 'transparent',
+                      borderColor: isSelected
+                        ? color.swatch
+                        : item.kind === 'quit'
+                          ? color.swatch
+                          : 'var(--border-strong)',
+                    }}
+                    aria-hidden="true"
+                  >
+                    {isSelected ? (
+                      <Check size={14} weight="bold" className="text-[#10100F]" />
+                    ) : item.kind === 'quit' ? (
+                      <ShieldCheck size={13} style={{ color: color.swatch }} />
+                    ) : null}
                   </span>
-                  <span className="block truncate text-[12px] text-[var(--text-secondary)]">
-                    {item.kind === 'counter'
-                      ? `${item.target} ${item.unit}`
-                      : item.kind === 'quit'
-                        ? `Отказ · ${item.description}`
-                        : item.description}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-medium text-[var(--text-primary)]">
+                      {item.name}
+                    </span>
+                    <span className="block truncate text-[12px] text-[var(--text-tertiary)]">
+                      {item.kind === 'counter'
+                        ? `${item.target} ${item.unit}`
+                        : item.kind === 'quit'
+                          ? `Отказ / ${item.description}`
+                          : item.description}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
             onClick={onAddCustom}
-            className="pressable hover-bg flex items-center gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] bg-transparent px-3.5 py-3 text-left"
+            className="pressable flex h-12 w-full items-center gap-3 border-t border-[var(--border)] px-4 text-left text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-primary)]"
-              aria-hidden="true"
-            >
-              <Plus size={18} weight="bold" />
+            <span className="flex h-6 w-6 items-center justify-center rounded-[6px] border border-dashed border-[var(--border-strong)]">
+              <Plus size={13} weight="bold" />
             </span>
-            <span className="text-[14.5px] font-medium text-[var(--text-primary)]">
-              Своя привычка
-            </span>
+            <span>Создать свою привычку</span>
           </button>
         </div>
 
-        {/* Actions */}
-        <div className="mt-8 flex flex-col gap-2.5 sm:flex-row">
-          <button
-            type="button"
-            onClick={handleStart}
-            className="pressable h-12 flex-1 rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-white hover:bg-[var(--accent-hover)]"
-          >
-            {selected.length > 0 ? `Начать (${selected.length})` : 'Начать с чистого листа'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleStart}
+          className="pressable mt-6 h-11 w-full rounded-[8px] bg-[var(--text-primary)] px-6 text-[14.5px] font-medium text-[var(--bg-canvas)] hover:opacity-92 sm:w-auto sm:self-start"
+        >
+          {selected.length > 0 ? `Начать (${selected.length})` : 'Начать с чистого листа'}
+        </button>
       </div>
     </div>
   );

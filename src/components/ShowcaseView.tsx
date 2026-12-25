@@ -4,17 +4,11 @@ import {
   ArrowCounterClockwise,
   ArrowDown,
   ArrowSquareOut,
-  ArrowUp,
-  ArrowUpRight,
-  CaretDown,
-  CaretUp,
   Check,
-  CloudArrowDown,
   CloudRain,
   Desktop,
   DeviceMobile,
   DownloadSimple,
-  Fire,
   GithubLogo,
   Globe,
   LinuxLogo,
@@ -24,10 +18,7 @@ import {
   Play,
   Plus,
   ShieldCheck,
-  Snowflake,
-  Sparkle,
   SpeakerSlash,
-  TrendUp,
   WaveSine,
   WindowsLogo,
 } from '@phosphor-icons/react';
@@ -40,7 +31,8 @@ import {
   type LatestReleaseInfo,
 } from '../lib/releases';
 import { setAmbientMode, stopAmbient, type AmbientMode } from '../lib/ambient';
-import { ShowcaseCanvas } from './ShowcaseCanvas';
+import { BrandMark } from './AppShell';
+import { ChronometerDial } from './ChronometerDial';
 
 interface ShowcaseViewProps {
   onOpenFullApp: () => void;
@@ -49,26 +41,15 @@ interface ShowcaseViewProps {
 interface SlideMeta {
   id: string;
   label: string;
-  shortTitle: string;
-  accent: string;
+  title: string;
 }
 
 const SLIDES: SlideMeta[] = [
-  { id: 'hero', label: 'Обзор', shortTitle: 'Cadence v4', accent: '#6366F1' },
-  { id: 'sandbox', label: 'Демо', shortTitle: 'Интерактивное демо', accent: '#30D158' },
-  { id: 'focus', label: 'Фокус', shortTitle: 'Таймер и эмбиент', accent: '#8B5CF6' },
-  { id: 'analytics', label: 'Прогресс', shortTitle: 'Тепловая карта и ранги', accent: '#22D3EE' },
-  { id: 'features', label: 'Фичи', shortTitle: 'Архитектура v4', accent: '#A855F7' },
-  { id: 'download', label: 'Скачать', shortTitle: 'Загрузка релизов', accent: '#0A84FF' },
-];
-
-const ORBIT_STATES = [
-  { x: '0vw', y: '2vh', scale: 1.05, rot: 0, opacity: 0.62 },
-  { x: '32vw', y: '-14vh', scale: 0.72, rot: 72, opacity: 0.45 },
-  { x: '-30vw', y: '10vh', scale: 0.85, rot: 148, opacity: 0.5 },
-  { x: '26vw', y: '16vh', scale: 0.68, rot: 224, opacity: 0.44 },
-  { x: '0vw', y: '-26vh', scale: 1.18, rot: 292, opacity: 0.36 },
-  { x: '0vw', y: '0vh', scale: 1.28, rot: 360, opacity: 0.42 },
+  { id: 'hero', label: 'Обзор', title: 'Cadence' },
+  { id: 'preview', label: 'Интерфейс', title: 'Интерактивный список' },
+  { id: 'focus', label: 'Фокус', title: 'Хронометр и звук' },
+  { id: 'progress', label: 'Прогресс', title: 'Матрица активности' },
+  { id: 'download', label: 'Скачать', title: 'Загрузка' },
 ];
 
 interface DemoHabit {
@@ -78,84 +59,62 @@ interface DemoHabit {
   kind: 'boolean' | 'counter' | 'quit';
   target: number;
   unit: string;
+  streak: string;
 }
 
-const SANDBOX_HABITS: DemoHabit[] = [
-  { id: 'd1', name: 'Зарядка 15 мин', color: '#30D158', kind: 'boolean', target: 1, unit: '' },
-  { id: 'd2', name: 'Вода', color: '#0A84FF', kind: 'counter', target: 8, unit: 'стак.' },
-  { id: 'd3', name: 'Чтение', color: '#F59E0B', kind: 'counter', target: 30, unit: 'мин' },
-  { id: 'd4', name: 'Без сахара', color: '#22D3EE', kind: 'quit', target: 1, unit: '' },
+const DEMO_HABITS: DemoHabit[] = [
+  { id: 'd1', name: 'Зарядка 15 мин', color: '#5EA87A', kind: 'boolean', target: 1, unit: '', streak: '12 дн.' },
+  { id: 'd2', name: 'Вода', color: '#5B8FC9', kind: 'counter', target: 8, unit: 'стак.', streak: '6 дн.' },
+  { id: 'd3', name: 'Чтение', color: '#D49A4A', kind: 'counter', target: 30, unit: 'мин', streak: '9 дн.' },
+  { id: 'd4', name: 'Без сахара', color: '#4F9E99', kind: 'quit', target: 1, unit: '', streak: '4 дн.' },
+];
+
+const DEMO_WEEK = [
+  { day: 'Пн', num: 19, ratio: 1 },
+  { day: 'Вт', num: 20, ratio: 0.75 },
+  { day: 'Ср', num: 21, ratio: 1 },
+  { day: 'Чт', num: 22, ratio: 0.5 },
+  { day: 'Пт', num: 23, ratio: 1 },
+  { day: 'Сб', num: 24, ratio: 0.85 },
+  { day: 'Вс', num: 25, ratio: 0 },
 ];
 
 const FOCUS_PRESETS = [5, 15, 25];
 
-const AMBIENT_SHOWCASE: { id: AmbientMode; label: string; Icon: typeof CloudRain }[] = [
+const AMBIENT_LIST: { id: AmbientMode; label: string; Icon: typeof CloudRain }[] = [
   { id: 'off', label: 'Тишина', Icon: SpeakerSlash },
   { id: 'rain', label: 'Дождь', Icon: CloudRain },
   { id: 'white', label: 'Шум', Icon: WaveSine },
   { id: 'drone', label: 'Космос', Icon: Planet },
 ];
 
-// Deterministic 10x7 preview heatmap for Slide 3 showcase
-const SAMPLE_HEAT_LEVELS: number[][] = [
+// Deterministic 14x7 matrix for Slide 3 preview
+const SAMPLE_HEAT: number[][] = [
   [1, 2, 0, 3, 2, 4, 2],
-  [2, 3, 3, 1, 4, 3, 1],
-  [3, 4, 2, 4, 4, 2, 3],
-  [1, 2, 4, 3, 3, 4, 2],
-  [4, 4, 3, 4, 4, 3, 4],
-  [2, 3, 4, 2, 4, 4, 3],
+  [2, 3, 2, 1, 3, 2, 1],
+  [3, 4, 2, 4, 3, 2, 3],
+  [1, 2, 3, 3, 2, 4, 2],
+  [4, 4, 3, 4, 3, 3, 4],
+  [2, 3, 4, 2, 4, 3, 3],
   [4, 3, 4, 4, 3, 4, 4],
-  [3, 4, 4, 3, 4, 2, 4],
-  [4, 4, 3, 4, 4, 4, 3],
-  [4, 3, 4, 4, 4, 4, 4],
+  [3, 4, 3, 3, 4, 2, 3],
+  [4, 3, 4, 4, 3, 4, 4],
+  [2, 4, 4, 3, 4, 4, 3],
+  [4, 4, 3, 4, 4, 3, 4],
+  [3, 3, 4, 4, 4, 4, 3],
+  [4, 4, 3, 4, 4, 4, 4],
+  [4, 3, 4, 4, 3, 4, 4],
 ];
 
-const SAMPLE_HEAT_COLORS = [
-  'rgba(255,255,255,0.06)',
-  'rgba(34,211,238,0.24)',
-  'rgba(34,211,238,0.45)',
-  'rgba(16,185,129,0.68)',
-  '#30D158',
+const HEAT_FILLS = [
+  'rgba(239, 236, 230, 0.08)',
+  'rgba(94, 168, 122, 0.24)',
+  'rgba(94, 168, 122, 0.45)',
+  'rgba(94, 168, 122, 0.72)',
+  '#D49A4A',
 ];
 
-const BENTO_FEATURES = [
-  {
-    Icon: ShieldCheck,
-    color: '#22D3EE',
-    title: 'Режим отказа',
-    text: 'Отслеживайте чистые дни без сахара, кофеина или думскроллинга со щитом серии.',
-  },
-  {
-    Icon: Play,
-    color: '#30D158',
-    title: 'Фокус-цепочка',
-    text: 'Проходите незакрытые привычки дня шаг за шагом с быстрым стартом на 2 минуты.',
-  },
-  {
-    Icon: CloudArrowDown,
-    color: '#0A84FF',
-    title: 'Авто-обновления',
-    text: 'Android, Windows и Linux проверяют GitHub Releases и обновляются в одну кнопку.',
-  },
-  {
-    Icon: Snowflake,
-    color: '#64D2FF',
-    title: 'Заморозка серий',
-    text: 'Один страховочный день в неделю спасает серию, если график внезапно сбился.',
-  },
-  {
-    Icon: Planet,
-    color: '#A855F7',
-    title: 'Звуки фокуса',
-    text: 'Встроенный Web Audio генератор: дождь, шум и космос прямо в браузере без файлов.',
-  },
-  {
-    Icon: Sparkle,
-    color: '#F59E0B',
-    title: 'Ранги и итоги',
-    text: 'XP за реальные отметки и фокус-минуты, уровень ритма и сравнение недель.',
-  },
-];
+const RULER_TICKS = 48;
 
 function formatClock(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
@@ -166,11 +125,11 @@ function formatClock(totalSec: number): string {
 
 export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
   const [slide, setSlide] = useState(0);
-  const [direction, setDirection] = useState<'down' | 'up'>('down');
+  const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [release, setRelease] = useState<LatestReleaseInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Slide 1: Interactive sandbox state
+  // Slide 1: Interactive ledger preview state
   const [viewMode, setViewMode] = useState<'desktop' | 'phone'>('desktop');
   const [demoValues, setDemoValues] = useState<Record<string, number>>({
     d1: 1,
@@ -178,16 +137,14 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
     d3: 15,
     d4: 0,
   });
-  const [xpPopId, setXpPopId] = useState(0);
-  const [xpPopHabit, setXpPopHabit] = useState<string | null>(null);
 
-  // Slide 2: Live mini Focus timer + procedural Web Audio ambient
+  // Slide 2: Live 60-tick chronometer + Web Audio ambient
   const [miniPreset, setMiniPreset] = useState(25);
   const [miniSec, setMiniSec] = useState(25 * 60);
   const [miniRunning, setMiniRunning] = useState(false);
   const [ambient, setAmbient] = useState<AmbientMode>('off');
 
-  // Slide 3: Interactive heatmap hover state
+  // Slide 3: Heatmap hover readout
   const [heatHover, setHeatHover] = useState<{ week: number; day: number; level: number } | null>(
     null
   );
@@ -198,10 +155,14 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
 
   useEffect(() => {
     document.documentElement.classList.add('dark');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', '#10100F');
+
     const controller = new AbortController();
     fetchLatestRelease(controller.signal)
       .then((info) => setRelease(info))
       .finally(() => setLoading(false));
+
     return () => {
       controller.abort();
       stopAmbient();
@@ -228,7 +189,7 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
     (next: number) => {
       const clamped = Math.max(0, Math.min(SLIDES.length - 1, next));
       if (clamped === slide) return;
-      setDirection(clamped > slide ? 'down' : 'up');
+      setDirection(clamped > slide ? 'next' : 'prev');
       setSlide(clamped);
     },
     [slide]
@@ -240,8 +201,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
       if (now < lockRef.current) return;
       const next = Math.max(0, Math.min(SLIDES.length - 1, slide + delta));
       if (next === slide) return;
-      lockRef.current = now + 620;
-      setDirection(delta > 0 ? 'down' : 'up');
+      lockRef.current = now + 580;
+      setDirection(delta > 0 ? 'next' : 'prev');
       setSlide(next);
     },
     [slide]
@@ -283,31 +244,22 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
     const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current;
     const diff = touchStartYRef.current - endY;
     touchStartYRef.current = null;
-    if (Math.abs(diff) < 42) return;
+    if (Math.abs(diff) < 44) return;
     stepSlide(diff > 0 ? 1 : -1);
   };
 
-  const triggerXpPop = (habitId: string) => {
-    setXpPopHabit(habitId);
-    setXpPopId((v) => v + 1);
-  };
-
   const toggleDemo = (h: DemoHabit) => {
-    setDemoValues((prev) => {
-      const cur = prev[h.id] ?? 0;
-      const completing = cur < h.target;
-      if (completing) triggerXpPop(h.id);
-      return { ...prev, [h.id]: completing ? h.target : 0 };
-    });
+    setDemoValues((prev) => ({
+      ...prev,
+      [h.id]: (prev[h.id] ?? 0) >= h.target ? 0 : h.target,
+    }));
   };
 
   const stepDemo = (h: DemoHabit, delta: number) => {
-    setDemoValues((prev) => {
-      const cur = prev[h.id] ?? 0;
-      const next = Math.max(0, Math.min(h.target * 2, cur + delta));
-      if (cur < h.target && next >= h.target) triggerXpPop(h.id);
-      return { ...prev, [h.id]: next };
-    });
+    setDemoValues((prev) => ({
+      ...prev,
+      [h.id]: Math.max(0, Math.min(h.target * 2, (prev[h.id] ?? 0) + delta)),
+    }));
   };
 
   const handleAmbientPick = (mode: AmbientMode) => {
@@ -326,186 +278,91 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
     setMiniRunning((prev) => {
       const next = !prev;
       if (next && ambient !== 'off') setAmbientMode(ambient);
+      else if (!next) stopAmbient();
       return next;
     });
   };
 
   const handleMiniReset = () => {
     setMiniRunning(false);
+    stopAmbient();
     setMiniSec(miniPreset * 60);
   };
 
   const version = release?.tagName ?? `v${APP_VERSION}`;
   const releasesUrl = release?.htmlUrl ?? RELEASES_PAGE_URL;
-  const activeMeta = SLIDES[slide];
-  const orbit = ORBIT_STATES[slide];
-  const slideAnimClass =
-    direction === 'down' ? 'showcase-slide-enter-down' : 'showcase-slide-enter-up';
+  const slideAnim = direction === 'next' ? 'slide-enter-next' : 'slide-enter-prev';
 
-  const primaryCta =
+  const primaryDownload =
     os === 'android'
-      ? {
-          label: 'Скачать APK',
-          href: release?.androidApk?.url ?? undefined,
-          targetSlide: release?.androidApk ? undefined : 5,
-        }
+      ? { label: 'Скачать APK', href: release?.androidApk?.url }
       : os === 'windows'
-        ? {
-            label: 'Скачать для Windows',
-            href: release?.windowsSetup?.url ?? undefined,
-            targetSlide: release?.windowsSetup ? undefined : 5,
-          }
+        ? { label: 'Скачать для Windows', href: release?.windowsSetup?.url }
         : os === 'linux'
-          ? {
-              label: 'Скачать для Linux',
-              href: release?.linuxAppImage?.url ?? undefined,
-              targetSlide: release?.linuxAppImage ? undefined : 5,
-            }
-          : { label: 'Скачать Cadence', href: undefined, targetSlide: 5 };
+          ? { label: 'Скачать для Linux', href: release?.linuxAppImage?.url }
+          : { label: 'Скачать Cadence', href: undefined };
 
-  // Sandbox progress math
-  const doneCount = SANDBOX_HABITS.filter((h) => (demoValues[h.id] ?? 0) >= h.target).length;
+  // Sandbox progress
+  const doneCount = DEMO_HABITS.filter((h) => (demoValues[h.id] ?? 0) >= h.target).length;
   const totalRatio =
-    SANDBOX_HABITS.reduce(
-      (acc, h) => acc + Math.min(1, (demoValues[h.id] ?? 0) / h.target),
-      0
-    ) / SANDBOX_HABITS.length;
+    DEMO_HABITS.reduce((acc, h) => acc + Math.min(1, (demoValues[h.id] ?? 0) / h.target), 0) /
+    DEMO_HABITS.length;
   const pct = Math.round(totalRatio * 100);
-  const ringSize = 44;
-  const ringR = 19;
-  const ringC = 2 * Math.PI * ringR;
-  const ringOffset = ringC * (1 - totalRatio);
 
-  // Mini timer ring math
-  const miniTotal = miniPreset * 60;
-  const miniProgress = Math.max(0, Math.min(1, 1 - miniSec / miniTotal));
-  const miniRingSize = 152;
-  const miniR = 66;
-  const miniC = 2 * Math.PI * miniR;
-  const miniOffset = miniC * (1 - miniProgress);
-
-  const prevMeta = slide > 0 ? SLIDES[slide - 1] : null;
+  // Mini chronometer progress
+  const miniProgress = Math.max(0, Math.min(1, 1 - miniSec / (miniPreset * 60)));
+  const activeTickIndex = Math.round((slide / (SLIDES.length - 1)) * (RULER_TICKS - 1));
   const nextMeta = slide < SLIDES.length - 1 ? SLIDES[slide + 1] : null;
 
   return (
     <div
-      className="relative h-dvh w-full overflow-hidden bg-[#050508] text-[#FAFAFA] select-none"
+      className="relative h-dvh w-full overflow-hidden bg-[#10100F] text-[#EFECE6]"
       onWheel={handleWheel}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Dynamic Cosmic Aurora Canvas Background */}
-      <ShowcaseCanvas activeSlide={slide} />
-
-      {/* Subtle Masked Hairline Cyber Grid */}
-      <div className="showcase-grid-bg pointer-events-none fixed inset-0 z-[1]" aria-hidden="true" />
-
-      {/* Persistent Morphing Orbital Cadence Core (Spatial Continuity Across Slides) */}
-      <div
-        aria-hidden="true"
-        className="showcase-orbit pointer-events-none fixed inset-0 z-[2] flex items-center justify-center"
-        style={{
-          opacity: orbit.opacity,
-          transform: `translate3d(${orbit.x}, ${orbit.y}, 0) scale(${orbit.scale}) rotate(${orbit.rot}deg)`,
-        }}
-      >
-        <div className="relative h-[min(78vw,560px)] w-[min(78vw,560px)]">
-          <svg
-            viewBox="0 0 400 400"
-            className="showcase-orbit-spin-slow h-full w-full"
-            fill="none"
-          >
-            <circle
-              cx="200"
-              cy="200"
-              r="182"
-              stroke={activeMeta.accent}
-              strokeOpacity="0.22"
-              strokeWidth="1"
-              strokeDasharray="6 10"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="148"
-              stroke={activeMeta.accent}
-              strokeOpacity="0.45"
-              strokeWidth="1.4"
-              strokeDasharray="190 740"
-              strokeLinecap="round"
-            />
-            <circle cx="200" cy="52" r="3.5" fill={activeMeta.accent} />
-          </svg>
-          <svg
-            viewBox="0 0 400 400"
-            className="showcase-orbit-spin-rev absolute inset-0 h-full w-full"
-            fill="none"
-          >
-            <circle
-              cx="200"
-              cy="200"
-              r="112"
-              stroke="#FFFFFF"
-              strokeOpacity="0.08"
-              strokeWidth="1"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="112"
-              stroke={activeMeta.accent}
-              strokeOpacity="0.32"
-              strokeWidth="1.2"
-              strokeDasharray="90 610"
-              strokeLinecap="round"
-            />
-            <circle cx="312" cy="200" r="2.6" fill="#FFFFFF" fillOpacity="0.65" />
-          </svg>
+      {/* Hero Background Studio Photograph (Slide 0 only, seamless obsidian blend) */}
+      {slide === 0 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        >
+          <img
+            src="./hero-chronometer.webp"
+            alt=""
+            className="hero-photo-mask h-full w-full object-cover object-[76%_50%] opacity-85 sm:object-[72%_50%] sm:opacity-100"
+          />
+          {/* Calm obsidian reading scrim for left text + mobile legibility */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #10100F 0%, rgba(16,16,15,0.96) 36%, rgba(16,16,15,0.32) 64%, rgba(16,16,15,0.18) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0 sm:hidden"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(16,16,15,0.92) 0%, rgba(16,16,15,0.68) 48%, rgba(16,16,15,0.92) 100%)',
+            }}
+          />
         </div>
-      </div>
+      )}
 
-      {/* Fixed Top Navigation */}
-      <header className="safe-top fixed inset-x-0 top-0 z-30">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+      {/* Quiet Top Bar */}
+      <header className="safe-top fixed inset-x-0 top-0 z-30 border-b border-[var(--border)] bg-[#10100F]/90">
+        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
           <button
             type="button"
             onClick={() => goToSlide(0)}
             className="pressable flex items-center gap-2.5"
           >
-            <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="rgba(255,255,255,0.16)" strokeWidth="2.8" />
-              <circle
-                cx="14"
-                cy="14"
-                r="11"
-                stroke={activeMeta.accent}
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                strokeDasharray="52 18"
-                transform="rotate(-90 14 14)"
-                style={{ transition: 'stroke 420ms ease' }}
-              />
-              <circle
-                cx="14"
-                cy="14"
-                r="6"
-                stroke="#30D158"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray="28 10"
-                transform="rotate(-90 14 14)"
-              />
-            </svg>
-            <span className="text-[15.5px] font-semibold tracking-[-0.025em]">Cadence</span>
-            <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium tracking-wide text-white/60 sm:inline">
-              {version}
-            </span>
+            <BrandMark size={20} />
+            <span className="text-[15.5px] font-medium tracking-[-0.015em]">Cadence</span>
           </button>
 
-          <nav
-            aria-label="Слайды"
-            className="hidden items-center gap-1 rounded-full border border-white/[0.08] bg-[#0B0C12]/80 p-1 lg:flex"
-          >
+          <nav aria-label="Разделы" className="hidden items-center gap-6 md:flex">
             {SLIDES.map((s, idx) => {
               const active = idx === slide;
               return (
@@ -513,8 +370,10 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                   key={s.id}
                   type="button"
                   onClick={() => goToSlide(idx)}
-                  className={`pressable rounded-full px-3 py-1 text-[12px] font-medium ${
-                    active ? 'bg-white text-[#050508]' : 'text-white/60 hover:text-white'
+                  className={`pressable text-[13.5px] ${
+                    active
+                      ? 'font-medium text-[#EFECE6]'
+                      : 'text-[#A39E93] hover:text-[#EFECE6]'
                   }`}
                 >
                   {s.label}
@@ -526,359 +385,250 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
           <button
             type="button"
             onClick={onOpenFullApp}
-            className="pressable flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[12.5px] font-semibold whitespace-nowrap text-[#050508] hover:bg-white/90"
+            className="pressable h-8 rounded-[8px] bg-[#EFECE6] px-3.5 text-[13px] font-medium whitespace-nowrap text-[#10100F] hover:opacity-90"
           >
-            <span>Открыть трекер</span>
-            <ArrowUpRight size={13} weight="bold" aria-hidden="true" />
+            Открыть трекер
           </button>
         </div>
       </header>
 
-      {/* Top Subtle Previous-Slide Edge Peek */}
-      {prevMeta && (
-        <button
-          type="button"
-          onClick={() => stepSlide(-1)}
-          className="fixed top-[58px] left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.025] px-3 py-1 text-[11px] font-medium tracking-wide text-white/40 transition-colors hover:border-white/20 hover:text-white/75 sm:flex"
-        >
-          <ArrowUp size={10} weight="bold" />
-          <span className="tabular-nums">0{slide}</span>
-          <span>·</span>
-          <span>{prevMeta.shortTitle}</span>
-        </button>
-      )}
-
-      {/* Right-Edge Vertical Slide Rail (Desktop/Tablet) */}
-      <aside
-        aria-label="Навигация по слайдам"
-        className="fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 sm:flex lg:right-6"
-      >
-        <span className="tabular-nums text-[10.5px] font-medium tracking-widest text-white/45">
-          0{slide + 1}/0{SLIDES.length}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => stepSlide(-1)}
-          disabled={slide === 0}
-          aria-label="Предыдущий слайд"
-          className="pressable flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#0B0C12]/80 text-white/70 disabled:opacity-25"
-        >
-          <CaretUp size={13} weight="bold" />
-        </button>
-
-        <div className="flex flex-col items-center gap-1.5 py-1">
-          {SLIDES.map((s, idx) => {
-            const active = idx === slide;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                aria-label={`Слайд ${idx + 1}: ${s.label}`}
-                aria-current={active ? 'step' : undefined}
-                onClick={() => goToSlide(idx)}
-                className="group flex h-5 w-5 items-center justify-center"
-              >
-                <span
-                  className="block rounded-full transition-all duration-300"
-                  style={{
-                    width: active ? 4 : 3,
-                    height: active ? 18 : 6,
-                    backgroundColor: active ? s.accent : 'rgba(255,255,255,0.22)',
-                    boxShadow: active ? `0 0 12px ${s.accent}` : 'none',
-                  }}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => stepSlide(1)}
-          disabled={slide === SLIDES.length - 1}
-          aria-label="Следующий слайд"
-          className="pressable flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#0B0C12]/80 text-white/70 disabled:opacity-25"
-        >
-          <CaretDown size={13} weight="bold" />
-        </button>
-      </aside>
-
-      {/* Main Full-Viewport Slide Stage */}
-      <main className="relative z-10 flex h-dvh w-full items-center justify-center px-4 pt-16 pb-16 sm:px-14 sm:pt-20 sm:pb-16">
-        <div
-          key={slide}
-          className={`${slideAnimClass} flex max-h-full w-full max-w-[1040px] flex-col items-center justify-center`}
-        >
-          {/* ================= SLIDE 0: HERO ================= */}
+      {/* Main Slide Viewport */}
+      <main className="relative z-10 flex h-dvh w-full items-center justify-center px-5 pt-16 pb-20 sm:px-8">
+        <div key={slide} className={`${slideAnim} w-full max-w-[1120px]`}>
+          {/* ================= SLIDE 0: EDITORIAL HERO ================= */}
           {slide === 0 && (
-            <section className="flex w-full flex-col items-center text-center">
-              <div className="showcase-stagger-1 inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1 text-[11.5px] font-medium tracking-wide text-white/80">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: '#38BDF8', boxShadow: '0 0 10px #38BDF8' }}
-                />
-                <span>{version} · Android, Windows, Linux и Web</span>
-              </div>
-
+            <section className="max-w-[540px] text-left">
               <h1
-                className="showcase-stagger-2 mt-5 max-w-[820px] font-semibold leading-[1.03] tracking-[-0.042em]"
-                style={{ fontSize: 'clamp(2.25rem, 6.2vw, 4.75rem)' }}
+                className="font-medium leading-[1.04] tracking-[-0.03em] text-[#EFECE6]"
+                style={{ fontSize: 'clamp(2.35rem, 5.2vw, 4.25rem)' }}
               >
-                Ритм, который
-                <br />
-                <span className="showcase-text-gradient">хочется держать</span>
+                Привычки без лишнего шума
               </h1>
 
-              <p
-                className="showcase-stagger-3 mt-4 max-w-[540px] leading-relaxed text-white/62"
-                style={{ fontSize: 'clamp(0.92rem, 1.5vw, 1.1rem)' }}
-              >
-                Трекер привычек с характером витрины и скоростью нативного движка. Тёмный OLED,
-                фокус-таймер со звуками космоса, режим отказа и обновления в одну кнопку.
+              <p className="mt-5 max-w-[42ch] text-[16px] leading-[1.55] text-[#A39E93] sm:text-[18px]">
+                Локальный трекер с фокус-хронометром, режимом отказа и нативными сборками для Android, Windows и Linux.
               </p>
 
-              <div className="showcase-stagger-4 mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-                {primaryCta.href ? (
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                {primaryDownload.href ? (
                   <a
-                    href={primaryCta.href}
+                    href={primaryDownload.href}
                     target="_blank"
                     rel="noreferrer"
-                    className="pressable flex h-11 items-center gap-2 rounded-full bg-[#0A84FF] px-6 text-[14px] font-semibold text-white hover:bg-[#2997FF] sm:h-12 sm:text-[15px]"
-                    style={{ boxShadow: '0 10px 34px -10px rgba(10, 132, 255, 0.7)' }}
+                    className="pressable flex h-11 items-center gap-2 rounded-[8px] bg-[#EFECE6] px-5 text-[14.5px] font-medium text-[#10100F] hover:opacity-92"
                   >
-                    <DownloadSimple size={17} weight="bold" aria-hidden="true" />
-                    <span>{primaryCta.label}</span>
+                    <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+                    <span>{primaryDownload.label}</span>
                   </a>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => goToSlide(primaryCta.targetSlide ?? 5)}
-                    className="pressable flex h-11 items-center gap-2 rounded-full bg-[#0A84FF] px-6 text-[14px] font-semibold text-white hover:bg-[#2997FF] sm:h-12 sm:text-[15px]"
-                    style={{ boxShadow: '0 10px 34px -10px rgba(10, 132, 255, 0.7)' }}
+                    onClick={() => goToSlide(4)}
+                    className="pressable flex h-11 items-center gap-2 rounded-[8px] bg-[#EFECE6] px-5 text-[14.5px] font-medium text-[#10100F] hover:opacity-92"
                   >
-                    <DownloadSimple size={17} weight="bold" aria-hidden="true" />
-                    <span>{primaryCta.label}</span>
+                    <DownloadSimple size={16} weight="bold" aria-hidden="true" />
+                    <span>{primaryDownload.label}</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={onOpenFullApp}
-                  className="pressable showcase-card showcase-card-hover flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium text-white sm:h-12 sm:px-6 sm:text-[15px]"
+                  className="pressable hover-bg flex h-11 items-center rounded-[8px] border border-[var(--border-strong)] bg-[#171614] px-5 text-[14.5px] font-medium text-[#EFECE6]"
                 >
-                  <span>Открыть веб-версию</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => goToSlide(1)}
-                  className="pressable flex h-11 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium text-white/65 hover:text-white"
-                >
-                  <span>Смотреть демо</span>
-                  <ArrowDown size={14} weight="bold" aria-hidden="true" />
+                  Открыть в браузере
                 </button>
               </div>
 
-              <div className="showcase-stagger-4 mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[12px] text-white/45">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1 w-1 rounded-full bg-[#30D158]" />
-                  120 FPS без мыла
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1 w-1 rounded-full bg-[#38BDF8]" />
-                  Локально, без серверов
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-1 w-1 rounded-full bg-[#818CF8]" />
-                  Чистый старт с нуля
-                </span>
-              </div>
+              <p className="font-mono mt-8 text-[11.5px] text-[#757067]">
+                {version} · Хранение локально · Без рекламы
+              </p>
             </section>
           )}
 
-          {/* ================= SLIDE 1: INTERACTIVE SANDBOX ================= */}
+          {/* ================= SLIDE 1: INTERACTIVE LEDGER ================= */}
           {slide === 1 && (
-            <section className="w-full max-w-[860px]">
-              <div className="showcase-stagger-1 mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
+            <section className="mx-auto max-w-[840px]">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold tracking-[0.14em] text-[#30D158] uppercase">
-                    02 · Интерактивное демо
-                  </p>
                   <h2
-                    className="mt-1 font-semibold leading-tight tracking-[-0.03em]"
-                    style={{ fontSize: 'clamp(1.65rem, 3.6vw, 2.5rem)' }}
+                    className="font-medium leading-tight tracking-[-0.025em]"
+                    style={{ fontSize: 'clamp(1.75rem, 3.4vw, 2.5rem)' }}
                   >
-                    Потапай прямо сейчас
+                    Попробуйте интерфейс
                   </h2>
+                  <p className="mt-1.5 text-[14.5px] text-[#A39E93]">
+                    Отметьте привычку или прибавьте стакан воды — ваш трекер откроется пустым.
+                  </p>
                 </div>
 
-                <div className="inline-flex rounded-full border border-white/10 bg-[#0B0C12]/90 p-1">
+                <div className="inline-grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border)] bg-[#171614] p-1">
                   <button
                     type="button"
                     onClick={() => setViewMode('desktop')}
-                    className={`pressable flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium ${
-                      viewMode === 'desktop' ? 'bg-white text-[#050508]' : 'text-white/60'
+                    className={`pressable flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[12.5px] font-medium ${
+                      viewMode === 'desktop'
+                        ? 'surface-active text-[#EFECE6]'
+                        : 'text-[#A39E93] hover:text-[#EFECE6]'
                     }`}
                   >
-                    <Desktop size={13} />
+                    <Desktop size={14} />
                     ПК
                   </button>
                   <button
                     type="button"
                     onClick={() => setViewMode('phone')}
-                    className={`pressable flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium ${
-                      viewMode === 'phone' ? 'bg-white text-[#050508]' : 'text-white/60'
+                    className={`pressable flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[12.5px] font-medium ${
+                      viewMode === 'phone'
+                        ? 'surface-active text-[#EFECE6]'
+                        : 'text-[#A39E93] hover:text-[#EFECE6]'
                     }`}
                   >
-                    <DeviceMobile size={13} />
+                    <DeviceMobile size={14} />
                     Телефон
                   </button>
                 </div>
               </div>
 
-              <div className="showcase-stagger-2 flex justify-center">
+              <div className="flex justify-center">
                 <div
-                  className={`showcase-card w-full overflow-hidden transition-[max-width,border-radius] duration-300 ${
-                    viewMode === 'phone' ? 'max-w-[350px] rounded-[28px]' : 'max-w-[860px] rounded-2xl'
+                  className={`card w-full overflow-hidden rounded-[12px] transition-[max-width] duration-300 ${
+                    viewMode === 'phone' ? 'max-w-[360px]' : 'max-w-[840px]'
                   }`}
                 >
-                  <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#090A0F] px-4 py-3">
+                  {/* Preview Header */}
+                  <div className="flex items-center justify-between border-b border-[var(--border)] bg-[#141311] px-4 py-3 sm:px-5">
                     <div className="flex items-center gap-3">
-                      <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`}>
-                        <circle
-                          cx={ringSize / 2}
-                          cy={ringSize / 2}
-                          r={ringR}
-                          fill="none"
-                          stroke="rgba(255,255,255,0.1)"
-                          strokeWidth={4}
-                        />
-                        <circle
-                          cx={ringSize / 2}
-                          cy={ringSize / 2}
-                          r={ringR}
-                          fill="none"
-                          stroke={pct >= 100 ? '#30D158' : '#38BDF8'}
-                          strokeWidth={4}
-                          strokeLinecap="round"
-                          strokeDasharray={ringC}
-                          strokeDashoffset={ringOffset}
-                          transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
-                          className="ring-progress"
-                        />
-                      </svg>
-                      <div>
-                        <p className="text-[14.5px] font-semibold">Сегодня</p>
-                        <p className="tabular-nums text-[12px] text-white/55">
-                          {doneCount} из {SANDBOX_HABITS.length} · {pct}%
-                        </p>
-                      </div>
+                      <span className="text-[15px] font-medium">Сегодня</span>
+                      <span className="font-mono text-[11.5px] text-[#757067]">25 дек</span>
                     </div>
-                    <span className="rounded-full border border-[#30D158]/30 bg-[#30D158]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#4CE073]">
-                      Песочница
+                    <span className="font-mono rounded-[6px] border border-[var(--border)] bg-[#10100F] px-2 py-1 text-[11.5px] text-[#EFECE6]">
+                      {doneCount}/{DEMO_HABITS.length} · {pct}%
                     </span>
                   </div>
 
-                  <div
-                    className={`grid gap-2.5 p-3.5 sm:p-4 ${
-                      viewMode === 'phone' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-                    }`}
-                  >
-                    {SANDBOX_HABITS.map((h) => {
+                  {/* Preview Weekly Cadence Strip */}
+                  <div className="grid grid-cols-7 gap-1 border-b border-[var(--border)] px-3 py-2.5 sm:px-5">
+                    {DEMO_WEEK.map((d, idx) => {
+                      const active = idx === 6;
+                      const ratio = active ? totalRatio : d.ratio;
+                      return (
+                        <div
+                          key={d.day}
+                          className={`flex flex-col items-center gap-1 rounded-[6px] py-1.5 ${
+                            active ? 'bg-[#21201D]' : ''
+                          }`}
+                        >
+                          <span className="text-[10.5px] text-[#757067]">{d.day}</span>
+                          <span className="font-mono text-[11.5px] text-[#EFECE6]">{d.num}</span>
+                          <span className="h-[3px] w-5 overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+                            <span
+                              className="block h-full origin-left rounded-[2px] transition-[transform] duration-200 ease-out"
+                              style={{
+                                transform: `scaleX(${ratio})`,
+                                backgroundColor: ratio >= 1 ? '#5EA87A' : '#D49A4A',
+                              }}
+                            />
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Ruled Ledger Rows */}
+                  <div className="divide-y divide-[var(--border)]">
+                    {DEMO_HABITS.map((h) => {
                       const val = demoValues[h.id] ?? 0;
                       const done = val >= h.target;
                       const step = h.target >= 20 ? 5 : 1;
-                      const showXp = xpPopHabit === h.id && xpPopId > 0;
+                      const ratio = Math.min(1, val / h.target);
                       return (
                         <div
                           key={h.id}
-                          className={`relative flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors sm:py-3 ${
-                            done
-                              ? 'border-white/[0.06] bg-white/[0.025] opacity-80'
-                              : 'border-white/[0.09] bg-white/[0.04]'
+                          className={`flex min-h-[56px] items-center gap-3 px-3 py-2 sm:px-5 ${
+                            done ? 'opacity-70' : ''
                           }`}
                         >
-                          {showXp && (
-                            <span
-                              key={xpPopId}
-                              className="showcase-xp-float pointer-events-none absolute -top-2 left-1/2 z-10 rounded-full bg-[#30D158] px-2.5 py-0.5 text-[11px] font-bold text-[#050508]"
-                            >
-                              +15 XP
-                            </span>
-                          )}
-
                           <button
                             type="button"
                             onClick={() => toggleDemo(h)}
                             aria-pressed={done}
                             aria-label={h.name}
-                            className="check-pop flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-10 sm:w-10"
-                            style={{
-                              backgroundColor: done ? h.color : 'transparent',
-                              border: `2px solid ${done ? h.color : 'rgba(255,255,255,0.2)'}`,
-                            }}
+                            className="check-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px]"
                           >
-                            {done ? (
-                              h.kind === 'quit' ? (
-                                <ShieldCheck
-                                  size={18}
-                                  weight="fill"
-                                  className="check-bounce text-[#050508]"
-                                />
-                              ) : (
-                                <Check
-                                  size={16}
-                                  weight="bold"
-                                  className="check-bounce text-[#050508]"
-                                />
-                              )
-                            ) : h.kind === 'quit' ? (
-                              <ShieldCheck size={17} weight="duotone" style={{ color: h.color }} />
-                            ) : null}
+                            <span
+                              className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors"
+                              style={{
+                                backgroundColor: done ? h.color : 'transparent',
+                                borderColor: done
+                                  ? h.color
+                                  : h.kind === 'quit'
+                                    ? h.color
+                                    : 'var(--border-strong)',
+                              }}
+                            >
+                              {done ? (
+                                h.kind === 'quit' ? (
+                                  <ShieldCheck size={15} weight="fill" className="check-enter text-[#10100F]" />
+                                ) : (
+                                  <Check size={14} weight="bold" className="check-enter text-[#10100F]" />
+                                )
+                              ) : h.kind === 'quit' ? (
+                                <ShieldCheck size={14} style={{ color: h.color }} />
+                              ) : null}
+                            </span>
                           </button>
 
                           <div className="min-w-0 flex-1">
                             <p
                               className={`truncate text-[14px] font-medium ${
-                                done ? 'text-white/50 line-through' : 'text-white'
+                                done ? 'text-[#A39E93] line-through' : 'text-[#EFECE6]'
                               }`}
                             >
                               {h.name}
                             </p>
-                            <p className="tabular-nums text-[11.5px] text-white/50">
-                              {h.kind === 'counter'
-                                ? `${val} / ${h.target} ${h.unit}`
-                                : h.kind === 'quit'
-                                  ? done
-                                    ? 'Чистый день'
-                                    : 'Отказ · нажмите'
-                                  : done
-                                    ? 'Выполнено'
-                                    : 'Нажмите, чтобы отметить'}
-                            </p>
+                            {h.kind === 'counter' ? (
+                              <div className="mt-1 flex items-center gap-2">
+                                <span className="font-mono text-[11px] text-[#A39E93]">
+                                  {val}/{h.target} {h.unit}
+                                </span>
+                                <span className="h-1 w-16 overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+                                  <span
+                                    className="block h-full origin-left rounded-[2px] transition-[transform] duration-200 ease-out"
+                                    style={{ transform: `scaleX(${ratio})`, backgroundColor: h.color }}
+                                  />
+                                </span>
+                              </div>
+                            ) : h.kind === 'quit' ? (
+                              <p className="text-[11.5px] text-[#757067]">
+                                {done ? 'Чистый день' : 'Отказ'}
+                              </p>
+                            ) : null}
                           </div>
 
-                          {h.kind === 'counter' && (
-                            <div className="flex items-center gap-1 rounded-full bg-white/[0.06] p-0.5">
+                          {h.kind === 'counter' ? (
+                            <div className="flex items-center rounded-[8px] border border-[var(--border)] bg-[#10100F]">
                               <button
                                 type="button"
                                 onClick={() => stepDemo(h, -step)}
                                 disabled={val <= 0}
                                 aria-label={`Меньше ${h.name}`}
-                                className="pressable flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30"
+                                className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-l-[7px] text-[#A39E93] disabled:opacity-30"
                               >
                                 <Minus size={12} weight="bold" />
                               </button>
+                              <span className="h-4 w-px bg-[var(--border)]" />
                               <button
                                 type="button"
                                 onClick={() => stepDemo(h, step)}
                                 aria-label={`Больше ${h.name}`}
-                                className="pressable flex h-7 w-7 items-center justify-center rounded-full bg-white/12"
+                                className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-r-[7px] text-[#EFECE6]"
                               >
                                 <Plus size={12} weight="bold" />
                               </button>
                             </div>
+                          ) : (
+                            <span className="font-mono text-[11.5px] text-[#757067]">{h.streak}</span>
                           )}
                         </div>
                       );
@@ -886,185 +636,159 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                   </div>
                 </div>
               </div>
-
-              <p className="showcase-stagger-3 mt-3.5 text-center text-[12px] text-white/45">
-                Ваш личный трекер откроется абсолютно пустым — вы сами выбираете привычки.
-              </p>
             </section>
           )}
 
-          {/* ================= SLIDE 2: FOCUS & AMBIENT ================= */}
+          {/* ================= SLIDE 2: FOCUS CHRONOMETER ================= */}
           {slide === 2 && (
-            <section className="grid w-full max-w-[920px] items-center gap-4 md:grid-cols-[1.15fr_0.85fr] md:gap-6">
-              <div className="showcase-card showcase-stagger-1 flex flex-col items-center rounded-2xl p-5 sm:p-7">
-                <div className="inline-flex rounded-full border border-white/10 bg-white/[0.04] p-1">
+            <section className="mx-auto grid max-w-[960px] items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12">
+              <div className="card flex flex-col items-center rounded-[12px] p-5 sm:p-8">
+                <div className="inline-grid grid-cols-3 gap-1 rounded-[8px] border border-[var(--border)] bg-[#10100F] p-1">
                   {FOCUS_PRESETS.map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => handleMiniPreset(m)}
-                      className={`pressable tabular-nums rounded-full px-3 py-1 text-[12px] font-medium ${
-                        miniPreset === m ? 'bg-[#8B5CF6] text-white' : 'text-white/60'
+                      className={`pressable font-mono h-8 rounded-[6px] px-3 text-[11.5px] ${
+                        miniPreset === m
+                          ? 'surface-active text-[#EFECE6]'
+                          : 'text-[#757067] hover:text-[#EFECE6]'
                       }`}
                     >
-                      {m} мин
+                      {m} м
                     </button>
                   ))}
                 </div>
 
-                <div
-                  className="relative my-5 flex items-center justify-center"
-                  style={{ width: miniRingSize, height: miniRingSize }}
-                >
-                  <svg
-                    width={miniRingSize}
-                    height={miniRingSize}
-                    viewBox={`0 0 ${miniRingSize} ${miniRingSize}`}
-                  >
-                    <circle
-                      cx={miniRingSize / 2}
-                      cy={miniRingSize / 2}
-                      r={miniR}
-                      fill="none"
-                      stroke="rgba(255,255,255,0.09)"
-                      strokeWidth={7}
-                    />
-                    <circle
-                      cx={miniRingSize / 2}
-                      cy={miniRingSize / 2}
-                      r={miniR}
-                      fill="none"
-                      stroke="#A78BFA"
-                      strokeWidth={7}
-                      strokeLinecap="round"
-                      strokeDasharray={miniC}
-                      strokeDashoffset={miniOffset}
-                      transform={`rotate(-90 ${miniRingSize / 2} ${miniRingSize / 2})`}
-                      className="ring-progress"
-                    />
-                  </svg>
-                  <span className="tabular-nums absolute text-[34px] font-semibold tracking-[-0.04em]">
-                    {formatClock(miniSec)}
-                  </span>
+                <div className="my-5">
+                  <ChronometerDial
+                    size={212}
+                    progress={miniProgress}
+                    displayText={formatClock(miniSec)}
+                    caption={AMBIENT_LIST.find((a) => a.id === ambient)?.label}
+                  />
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleMiniReset}
                     aria-label="Сбросить таймер"
-                    className="pressable flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/70"
+                    className="pressable hover-bg flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[#10100F] text-[#A39E93]"
                   >
                     <ArrowCounterClockwise size={16} />
                   </button>
                   <button
                     type="button"
                     onClick={handleMiniToggle}
-                    className="pressable flex h-10 min-w-[132px] items-center justify-center gap-1.5 rounded-full bg-[#8B5CF6] px-5 text-[13.5px] font-semibold text-white hover:bg-[#9D75FA]"
-                    style={{ boxShadow: '0 10px 28px -10px rgba(139, 92, 246, 0.7)' }}
+                    className="pressable flex h-10 min-w-[132px] items-center justify-center gap-2 rounded-[8px] bg-[#D49A4A] px-5 text-[13.5px] font-medium text-[#10100F] hover:bg-[#E0AA5C]"
                   >
                     {miniRunning ? (
                       <>
                         <Pause size={15} weight="fill" />
-                        Пауза
+                        <span>Пауза</span>
                       </>
                     ) : (
                       <>
                         <Play size={15} weight="fill" />
-                        Старт
+                        <span>Старт</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                {/* Live Procedural Web Audio Ambient Pills */}
-                <div className="mt-5 flex flex-wrap justify-center gap-1.5 border-t border-white/[0.07] pt-4">
-                  {AMBIENT_SHOWCASE.map(({ id, label, Icon }) => {
+                <div className="mt-5 grid w-full grid-cols-4 gap-1 border-t border-[var(--border)] pt-4">
+                  {AMBIENT_LIST.map(({ id, label, Icon }) => {
                     const active = ambient === id;
                     return (
                       <button
                         key={id}
                         type="button"
                         onClick={() => handleAmbientPick(id)}
-                        className={`pressable flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium ${
+                        className={`pressable flex h-8 items-center justify-center gap-1 rounded-[6px] border text-[11.5px] ${
                           active
-                            ? 'bg-white text-[#050508]'
-                            : 'border border-white/10 bg-white/[0.04] text-white/70 hover:text-white'
+                            ? 'border-[var(--border-strong)] bg-[#21201D] text-[#EFECE6]'
+                            : 'border-transparent text-[#757067] hover:text-[#EFECE6]'
                         }`}
                       >
-                        <Icon size={13} weight={active ? 'fill' : 'regular'} />
-                        <span>{label}</span>
+                        <Icon size={12} weight={active ? 'fill' : 'regular'} />
+                        <span className="hidden sm:inline">{label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="space-y-3 text-left">
-                <p className="showcase-stagger-1 text-[11px] font-semibold tracking-[0.14em] text-[#A78BFA] uppercase">
-                  03 · Фокус и атмосфера
-                </p>
+              <div className="text-left">
                 <h2
-                  className="showcase-stagger-2 font-semibold leading-[1.08] tracking-[-0.03em]"
-                  style={{ fontSize: 'clamp(1.65rem, 3.6vw, 2.55rem)' }}
+                  className="font-medium leading-[1.08] tracking-[-0.025em]"
+                  style={{ fontSize: 'clamp(1.75rem, 3.6vw, 2.75rem)' }}
                 >
-                  Глубокий фокус со звуком космоса
+                  Инструмент для глубокой работы
                 </h2>
-                <p className="showcase-stagger-3 text-[14px] leading-relaxed text-white/62 sm:text-[15px]">
-                  Процедурный Web Audio генератор работает прямо в браузере и на телефоне: ноль
-                  скачиваемых MP3, плавный fade-in/out и автозачёт минут в нужную привычку.
+                <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-[#A39E93]">
+                  Звук дождя, ровного шума или мягкого дрона генерируется прямо в браузере через Web Audio API — без скачиваемых файлов и пауз.
                 </p>
 
-                <div className="showcase-card showcase-stagger-4 rounded-xl p-4">
-                  <div className="flex items-center gap-2 text-[13px] font-semibold text-white">
-                    <Play size={14} weight="fill" className="text-[#30D158]" />
-                    Фокус-цепочка в v4.0
+                <dl className="mt-6 divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
+                  <div className="py-3.5">
+                    <dt className="text-[14px] font-medium text-[#EFECE6]">Фокус-цепочка</dt>
+                    <dd className="mt-0.5 text-[13.5px] text-[#A39E93]">
+                      Пошаговое прохождение незакрытых привычек с быстрым таймером на две минуты.
+                    </dd>
                   </div>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-white/58">
-                    Одна кнопка запускает все незакрытые привычки дня по очереди — с таймером на 2
-                    минуты для лёгкого входа.
-                  </p>
-                </div>
+                  <div className="py-3.5">
+                    <dt className="text-[14px] font-medium text-[#EFECE6]">Режим отказа</dt>
+                    <dd className="mt-0.5 text-[13.5px] text-[#A39E93]">
+                      Отдельный формат для привычек без срывов: сладкое, кофеин или ночная лента.
+                    </dd>
+                  </div>
+                  <div className="py-3.5">
+                    <dt className="text-[14px] font-medium text-[#EFECE6]">Заморозка серий</dt>
+                    <dd className="mt-0.5 text-[13.5px] text-[#A39E93]">
+                      Один страховочный день в неделю сохраняет серию, если график неожиданно сбился.
+                    </dd>
+                  </div>
+                </dl>
               </div>
             </section>
           )}
 
-          {/* ================= SLIDE 3: ANALYTICS & RANKS ================= */}
+          {/* ================= SLIDE 3: PROGRESS MATRIX ================= */}
           {slide === 3 && (
-            <section className="w-full max-w-[920px]">
-              <div className="showcase-stagger-1 mb-4 flex flex-wrap items-end justify-between gap-2 sm:mb-5">
+            <section className="mx-auto max-w-[960px]">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-semibold tracking-[0.14em] text-[#22D3EE] uppercase">
-                    04 · Прогресс и ранги
-                  </p>
                   <h2
-                    className="mt-1 font-semibold leading-tight tracking-[-0.03em]"
-                    style={{ fontSize: 'clamp(1.6rem, 3.5vw, 2.45rem)' }}
+                    className="font-medium leading-tight tracking-[-0.025em]"
+                    style={{ fontSize: 'clamp(1.75rem, 3.4vw, 2.5rem)' }}
                   >
-                    Видно каждый шаг вперёд
+                    Прогресс по реальным отметкам
                   </h2>
+                  <p className="mt-1.5 text-[14.5px] text-[#A39E93]">
+                    Матрица активности, ранг ритма и сравнение недель без искусственных накруток.
+                  </p>
                 </div>
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-white/50">
-                  Пример — ваши данные будут реальными
+                <span className="font-mono text-[11px] text-[#757067]">
+                  Пример данных
                 </span>
               </div>
 
-              <div className="grid gap-3 md:grid-cols-[1.2fr_0.8fr]">
-                {/* Glowing Heatmap Preview */}
-                <div className="showcase-card showcase-stagger-2 rounded-2xl p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+                <div className="card rounded-[12px] p-5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-[14.5px] font-semibold">Активность за 10 недель</h3>
-                    <span className="tabular-nums text-[11.5px] text-[#22D3EE]">
+                    <h3 className="text-[14.5px] font-medium">14 недель активности</h3>
+                    <span className="font-mono text-[11.5px] text-[#A39E93]">
                       {heatHover
-                        ? `Нед. ${heatHover.week + 1}, дн. ${heatHover.day + 1} · ур. ${heatHover.level}/4`
+                        ? `Н${heatHover.week + 1} Д${heatHover.day + 1} · ${heatHover.level}/4`
                         : 'Наведите на клетку'}
                     </span>
                   </div>
 
-                  <div className="mt-4 overflow-x-auto pb-1">
-                    <div className="inline-flex gap-1.5 sm:gap-2">
-                      {SAMPLE_HEAT_LEVELS.map((col, wi) => (
-                        <div key={wi} className="grid grid-rows-7 gap-1.5 sm:gap-2">
+                  <div className="mt-5 overflow-x-auto pb-1">
+                    <div className="inline-flex gap-1.5">
+                      {SAMPLE_HEAT.map((col, wi) => (
+                        <div key={wi} className="grid grid-rows-7 gap-1.5">
                           {col.map((lvl, di) => (
                             <button
                               key={`${wi}-${di}`}
@@ -1073,11 +797,8 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                               onFocus={() => setHeatHover({ week: wi, day: di, level: lvl })}
                               onMouseLeave={() => setHeatHover(null)}
                               aria-label={`Неделя ${wi + 1}, день ${di + 1}`}
-                              className="h-5 w-5 rounded-[5px] transition-transform duration-150 hover:scale-110 sm:h-6 sm:w-6"
-                              style={{
-                                backgroundColor: SAMPLE_HEAT_COLORS[lvl],
-                                boxShadow: lvl === 4 ? '0 0 10px rgba(48,209,88,0.45)' : 'none',
-                              }}
+                              className="h-5 w-5 rounded-[4px] transition-opacity hover:opacity-80 sm:h-6 sm:w-6"
+                              style={{ backgroundColor: HEAT_FILLS[lvl] }}
                             />
                           ))}
                         </div>
@@ -1086,280 +807,211 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
                   </div>
                 </div>
 
-                {/* Rank & Weekly Delta Stack */}
-                <div className="showcase-stagger-3 flex flex-col gap-3">
-                  <div className="showcase-card rounded-2xl p-4 sm:p-5">
-                    <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-4">
+                  <div className="card rounded-[12px] p-5">
+                    <div className="flex items-baseline justify-between">
                       <div>
-                        <p className="text-[11.5px] text-white/50">Уровень ритма</p>
-                        <h3 className="mt-0.5 text-[20px] font-semibold tracking-[-0.02em]">
-                          Ур. 4 · Поток
-                        </h3>
+                        <p className="text-[12px] text-[#757067]">Уровень ритма</p>
+                        <h3 className="mt-0.5 text-[20px] font-medium">Ур. 4 Поток</h3>
                       </div>
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#22D3EE]/15 text-[#22D3EE]">
-                        <Sparkle size={20} weight="fill" />
-                      </span>
+                      <span className="font-mono text-[13px] text-[#D49A4A]">1120 XP</span>
                     </div>
-                    <div className="mt-4">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="tabular-nums font-semibold">1 120 XP</span>
-                        <span className="tabular-nums text-white/50">До Мастера: 380 XP</span>
-                      </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: '66%',
-                            background: 'linear-gradient(90deg, #22D3EE 0%, #30D158 100%)',
-                          }}
-                        />
-                      </div>
+                    <div className="mt-4 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+                      <div
+                        className="h-full origin-left rounded-[2px] bg-[#D49A4A]"
+                        style={{ transform: 'scaleX(0.66)' }}
+                      />
                     </div>
+                    <p className="font-mono mt-2 text-[11.5px] text-[#757067]">
+                      Осталось 380 XP до Мастера
+                    </p>
                   </div>
 
-                  <div className="showcase-card flex items-center justify-between rounded-2xl p-4 sm:p-5">
-                    <div>
-                      <p className="text-[11.5px] text-white/50">Итоги недели</p>
-                      <div className="mt-1 flex items-baseline gap-2">
-                        <span className="tabular-nums text-[28px] font-semibold tracking-[-0.03em]">
-                          88%
-                        </span>
-                        <span className="tabular-nums inline-flex items-center gap-0.5 rounded-full bg-[#30D158]/15 px-2 py-0.5 text-[11.5px] font-semibold text-[#4CE073]">
-                          <TrendUp size={11} weight="bold" />
-                          +18%
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] text-white/50">К прошлой неделе · 145 мин фокуса</p>
+                  <div className="card flex-1 rounded-[12px] p-5">
+                    <p className="text-[12px] text-[#757067]">Итоги недели</p>
+                    <div className="mt-2 flex items-baseline gap-3">
+                      <span className="font-mono text-[32px] font-medium leading-none">88%</span>
+                      <span className="font-mono text-[12px] text-[#5EA87A]">+18% к прошлой неделе</span>
                     </div>
-                    <Fire size={28} weight="fill" className="shrink-0 text-[#F59E0B]" />
+                    <p className="font-mono mt-3 text-[11.5px] text-[#757067]">
+                      145 мин фокуса · 24/27 привычек
+                    </p>
                   </div>
                 </div>
               </div>
             </section>
           )}
 
-          {/* ================= SLIDE 4: BENTO FEATURES ================= */}
+          {/* ================= SLIDE 4: DOWNLOADS ================= */}
           {slide === 4 && (
-            <section className="w-full max-w-[960px]">
-              <div className="showcase-stagger-1 mb-4 text-center sm:mb-6">
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-[#C084FC] uppercase">
-                  05 · Архитектура v4.0
-                </p>
-                <h2
-                  className="mt-1 font-semibold leading-tight tracking-[-0.03em]"
-                  style={{ fontSize: 'clamp(1.6rem, 3.6vw, 2.55rem)' }}
-                >
-                  Создан без лишнего шума
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 md:grid-cols-3">
-                {BENTO_FEATURES.map((feat, idx) => {
-                  const Icon = feat.Icon;
-                  return (
-                    <article
-                      key={feat.title}
-                      className={`showcase-card showcase-card-hover showcase-stagger-${Math.min(
-                        4,
-                        (idx % 4) + 1
-                      )} rounded-2xl p-3.5 sm:p-5`}
-                    >
-                      <span
-                        className="flex h-8 w-8 items-center justify-center rounded-xl sm:h-10 sm:w-10"
-                        style={{
-                          backgroundColor: `${feat.color}1F`,
-                          color: feat.color,
-                        }}
-                      >
-                        <Icon size={18} weight="fill" aria-hidden="true" />
-                      </span>
-                      <h3 className="mt-2.5 text-[13.5px] font-semibold sm:mt-3.5 sm:text-[15.5px]">
-                        {feat.title}
-                      </h3>
-                      <p className="mt-1 line-clamp-3 text-[11.5px] leading-snug text-white/55 sm:text-[13px] sm:leading-relaxed">
-                        {feat.text}
-                      </p>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* ================= SLIDE 5: DOWNLOAD v4.0.0 ================= */}
-          {slide === 5 && (
-            <section className="w-full max-w-[980px]">
-              <div className="showcase-stagger-1 mb-4 flex flex-wrap items-end justify-between gap-2 sm:mb-6">
+            <section className="mx-auto max-w-[980px]">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-semibold tracking-[0.14em] text-[#38BDF8] uppercase">
-                    06 · Релиз {version}
-                  </p>
                   <h2
-                    className="mt-1 font-semibold leading-tight tracking-[-0.03em]"
-                    style={{ fontSize: 'clamp(1.65rem, 3.8vw, 2.65rem)' }}
+                    className="font-medium leading-tight tracking-[-0.025em]"
+                    style={{ fontSize: 'clamp(1.75rem, 3.6vw, 2.65rem)' }}
                   >
-                    Забери Cadence на устройство
+                    Скачать Cadence {version}
                   </h2>
+                  <p className="mt-1.5 text-[14.5px] text-[#A39E93]">
+                    Прямые сборки из GitHub Releases с автообновлением внутри приложения.
+                  </p>
                 </div>
 
                 <a
                   href={releasesUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1 text-[12.5px] font-medium text-[#38BDF8] hover:underline"
+                  className="flex items-center gap-1.5 text-[13px] text-[#A39E93] hover:text-[#EFECE6] hover:underline"
                 >
                   Все релизы
-                  <ArrowSquareOut size={13} />
+                  <ArrowSquareOut size={14} />
                 </a>
               </div>
 
-              <div className="showcase-stagger-2 grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <article
-                  className={`showcase-card showcase-card-hover flex flex-col rounded-2xl p-3.5 sm:p-5 ${
-                    os === 'android' ? 'showcase-card-active' : ''
+                  className={`card flex flex-col rounded-[12px] p-4 sm:p-5 ${
+                    os === 'android' ? 'border-[#D49A4A]/65' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <AndroidLogo size={26} weight="fill" className="text-[#30D158]" />
+                  <div className="flex items-center justify-between">
+                    <AndroidLogo size={20} className="text-[#A39E93]" />
                     {os === 'android' && (
-                      <span className="rounded-full bg-[#38BDF8]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#38BDF8]">
-                        Ваша ОС
-                      </span>
+                      <span className="font-mono text-[10px] text-[#D49A4A]">Ваша ОС</span>
                     )}
                   </div>
-                  <h3 className="mt-2.5 text-[15px] font-semibold sm:mt-3 sm:text-[17px]">Android</h3>
-                  <p className="mt-0.5 text-[11.5px] text-white/55 sm:text-[12.5px]">
-                    APK (Android 8+)
-                  </p>
-                  <div className="mt-auto pt-3.5 sm:pt-5">
+                  <h3 className="mt-4 text-[16px] font-medium">Android</h3>
+                  <p className="mt-1 text-[12.5px] text-[#757067]">APK для Android 8+</p>
+                  <div className="mt-auto pt-5">
                     <a
                       href={release?.androidApk?.url ?? releasesUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="pressable flex h-9 w-full items-center justify-center rounded-full bg-[#0A84FF] text-[12px] font-semibold text-white hover:bg-[#2997FF] sm:h-10 sm:text-[13px]"
+                      className={`pressable flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12.5px] font-medium ${
+                        os === 'android'
+                          ? 'bg-[#D49A4A] text-[#10100F] hover:bg-[#E0AA5C]'
+                          : 'border border-[var(--border-strong)] bg-[#10100F] text-[#EFECE6] hover-bg'
+                      }`}
                     >
-                      {release?.androidApk
-                        ? `APK · ${release.androidApk.sizeLabel}`
-                        : loading
-                          ? 'Загрузка...'
-                          : 'Скачать APK'}
+                      <span>APK</span>
+                      {release?.androidApk && (
+                        <span className="font-mono text-[10.5px] opacity-75">{release.androidApk.sizeLabel}</span>
+                      )}
+                      {!release?.androidApk && loading && <span className="text-[11px] opacity-75">...</span>}
                     </a>
                   </div>
                 </article>
 
                 <article
-                  className={`showcase-card showcase-card-hover flex flex-col rounded-2xl p-3.5 sm:p-5 ${
-                    os === 'windows' ? 'showcase-card-active' : ''
+                  className={`card flex flex-col rounded-[12px] p-4 sm:p-5 ${
+                    os === 'windows' ? 'border-[#D49A4A]/65' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <WindowsLogo size={26} weight="fill" className="text-[#0A84FF]" />
+                  <div className="flex items-center justify-between">
+                    <WindowsLogo size={20} className="text-[#A39E93]" />
                     {os === 'windows' && (
-                      <span className="rounded-full bg-[#38BDF8]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#38BDF8]">
-                        Ваша ОС
-                      </span>
+                      <span className="font-mono text-[10px] text-[#D49A4A]">Ваша ОС</span>
                     )}
                   </div>
-                  <h3 className="mt-2.5 text-[15px] font-semibold sm:mt-3 sm:text-[17px]">Windows</h3>
-                  <p className="mt-0.5 text-[11.5px] text-white/55 sm:text-[12.5px]">
-                    Setup / Portable (x64)
-                  </p>
-                  <div className="mt-auto space-y-1.5 pt-3.5 sm:pt-5">
+                  <h3 className="mt-4 text-[16px] font-medium">Windows</h3>
+                  <p className="mt-1 text-[12.5px] text-[#757067]">Setup и Portable, x64</p>
+                  <div className="mt-auto space-y-2 pt-5">
                     <a
                       href={release?.windowsSetup?.url ?? releasesUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="pressable flex h-9 w-full items-center justify-center rounded-full bg-[#0A84FF] text-[12px] font-semibold text-white hover:bg-[#2997FF] sm:h-10 sm:text-[13px]"
+                      className={`pressable flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12.5px] font-medium ${
+                        os === 'windows'
+                          ? 'bg-[#D49A4A] text-[#10100F] hover:bg-[#E0AA5C]'
+                          : 'border border-[var(--border-strong)] bg-[#10100F] text-[#EFECE6] hover-bg'
+                      }`}
                     >
-                      {release?.windowsSetup
-                        ? `Setup · ${release.windowsSetup.sizeLabel}`
-                        : loading
-                          ? 'Загрузка...'
-                          : 'Скачать .exe'}
+                      <span>Setup</span>
+                      {release?.windowsSetup && (
+                        <span className="font-mono text-[10.5px] opacity-75">{release.windowsSetup.sizeLabel}</span>
+                      )}
                     </a>
                     {release?.windowsPortable && (
                       <a
                         href={release.windowsPortable.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="pressable flex h-8 w-full items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-medium text-white/80 hover:bg-white/[0.11] sm:h-9 sm:text-[12px]"
+                        className="pressable hover-bg flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[var(--border)] px-2 text-[11.5px] text-[#A39E93]"
                       >
-                        Portable · {release.windowsPortable.sizeLabel}
+                        <span>Portable</span>
+                        <span className="font-mono text-[10px] opacity-75">{release.windowsPortable.sizeLabel}</span>
                       </a>
                     )}
                   </div>
                 </article>
 
                 <article
-                  className={`showcase-card showcase-card-hover flex flex-col rounded-2xl p-3.5 sm:p-5 ${
-                    os === 'linux' ? 'showcase-card-active' : ''
+                  className={`card flex flex-col rounded-[12px] p-4 sm:p-5 ${
+                    os === 'linux' ? 'border-[#D49A4A]/65' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <LinuxLogo size={26} weight="fill" className="text-[#F59E0B]" />
+                  <div className="flex items-center justify-between">
+                    <LinuxLogo size={20} className="text-[#A39E93]" />
                     {os === 'linux' && (
-                      <span className="rounded-full bg-[#38BDF8]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#38BDF8]">
-                        Ваша ОС
-                      </span>
+                      <span className="font-mono text-[10px] text-[#D49A4A]">Ваша ОС</span>
                     )}
                   </div>
-                  <h3 className="mt-2.5 text-[15px] font-semibold sm:mt-3 sm:text-[17px]">Linux</h3>
-                  <p className="mt-0.5 text-[11.5px] text-white/55 sm:text-[12.5px]">
-                    AppImage / .deb (x64)
-                  </p>
-                  <div className="mt-auto space-y-1.5 pt-3.5 sm:pt-5">
+                  <h3 className="mt-4 text-[16px] font-medium">Linux</h3>
+                  <p className="mt-1 text-[12.5px] text-[#757067]">AppImage и .deb, x64</p>
+                  <div className="mt-auto space-y-2 pt-5">
                     <a
                       href={release?.linuxAppImage?.url ?? releasesUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="pressable flex h-9 w-full items-center justify-center rounded-full bg-[#0A84FF] text-[12px] font-semibold text-white hover:bg-[#2997FF] sm:h-10 sm:text-[13px]"
+                      className={`pressable flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2.5 text-[12.5px] font-medium ${
+                        os === 'linux'
+                          ? 'bg-[#D49A4A] text-[#10100F] hover:bg-[#E0AA5C]'
+                          : 'border border-[var(--border-strong)] bg-[#10100F] text-[#EFECE6] hover-bg'
+                      }`}
                     >
-                      {release?.linuxAppImage
-                        ? `AppImage · ${release.linuxAppImage.sizeLabel}`
-                        : loading
-                          ? 'Загрузка...'
-                          : 'AppImage'}
+                      <span>AppImage</span>
+                      {release?.linuxAppImage && (
+                        <span className="font-mono text-[10.5px] opacity-75">{release.linuxAppImage.sizeLabel}</span>
+                      )}
                     </a>
                     {release?.linuxDeb && (
                       <a
                         href={release.linuxDeb.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="pressable flex h-8 w-full items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-medium text-white/80 hover:bg-white/[0.11] sm:h-9 sm:text-[12px]"
+                        className="pressable hover-bg flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[var(--border)] px-2 text-[11.5px] text-[#A39E93]"
                       >
-                        .deb · {release.linuxDeb.sizeLabel}
+                        <span>.deb</span>
+                        <span className="font-mono text-[10px] opacity-75">{release.linuxDeb.sizeLabel}</span>
                       </a>
                     )}
                   </div>
                 </article>
 
-                <article className="showcase-card showcase-card-hover flex flex-col rounded-2xl p-3.5 sm:p-5">
-                  <Globe size={26} weight="fill" className="text-[#818CF8]" />
-                  <h3 className="mt-2.5 text-[15px] font-semibold sm:mt-3 sm:text-[17px]">
-                    Web / PWA
-                  </h3>
-                  <p className="mt-0.5 text-[11.5px] text-white/55 sm:text-[12.5px]">
-                    Сразу в браузере
-                  </p>
-                  <div className="mt-auto pt-3.5 sm:pt-5">
+                <article className="card flex flex-col rounded-[12px] p-4 sm:p-5">
+                  <Globe size={20} className="text-[#A39E93]" />
+                  <h3 className="mt-4 text-[16px] font-medium">Web</h3>
+                  <p className="mt-1 text-[12.5px] text-[#757067]">Работает в любом браузере</p>
+                  <div className="mt-auto pt-5">
                     <button
                       type="button"
                       onClick={onOpenFullApp}
-                      className="pressable flex h-9 w-full items-center justify-center rounded-full bg-white text-[12px] font-semibold text-[#050508] hover:bg-white/90 sm:h-10 sm:text-[13px]"
+                      className="pressable flex h-9 w-full items-center justify-center rounded-[8px] bg-[#EFECE6] text-[13px] font-medium text-[#10100F] hover:opacity-90"
                     >
-                      Запустить
+                      Открыть
                     </button>
                   </div>
                 </article>
               </div>
 
-              <div className="showcase-stagger-3 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3.5 text-[11.5px] text-white/45 sm:mt-6 sm:text-[12.5px]">
-                <span>Cadence {version} · Локально, без рекламы и трекинга</span>
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-[12.5px] text-[#757067]">
+                <span>Cadence {version} · Локальное хранение, без рекламы и трекинга</span>
                 <a
                   href={GITHUB_REPO_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 text-white/65 hover:text-white"
+                  className="flex items-center gap-1.5 text-[#A39E93] hover:text-[#EFECE6]"
                 >
                   <GithubLogo size={14} />
                   blinoed-UWU/cadence-habits
@@ -1370,43 +1022,128 @@ export function ShowcaseView({ onOpenFullApp }: ShowcaseViewProps) {
         </div>
       </main>
 
-      {/* Bottom Edge Peek (Next Slide Preview + Mobile Dots) */}
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-20">
-        <div className="flex flex-col items-center gap-2 pb-3 sm:pb-4">
-        {nextMeta && (
-          <button
-            type="button"
-            onClick={() => stepSlide(1)}
-            className="pressable flex items-center gap-2.5 rounded-full border border-white/10 bg-[#0B0C12]/80 px-4 py-1.5 text-[11.5px] font-medium text-white/65 hover:border-white/25 hover:text-white"
-          >
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: nextMeta.accent, boxShadow: `0 0 8px ${nextMeta.accent}` }}
-            />
-            <span className="tabular-nums text-white/40">0{slide + 2}</span>
-            <span>{nextMeta.shortTitle}</span>
-            <ArrowDown size={12} weight="bold" />
-          </button>
-        )}
+      {/* Signature Bottom Calibrated Horological Slide Ruler */}
+      <footer className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[#10100F]/92">
+        <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[11px] text-[#A39E93]">
+              0{slide + 1}/0{SLIDES.length}
+            </span>
+            <span className="hidden text-[12.5px] text-[#757067] sm:inline">
+              {SLIDES[slide].title}
+            </span>
+          </div>
 
-        {/* Mobile Compact Dots */}
-        <div className="flex items-center gap-1.5 sm:hidden" aria-label="Слайды">
-          {SLIDES.map((s, idx) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-label={`Слайд ${idx + 1}`}
-              onClick={() => goToSlide(idx)}
-              className="h-1.5 rounded-full transition-all duration-300"
-              style={{
-                width: idx === slide ? 18 : 6,
-                backgroundColor: idx === slide ? s.accent : 'rgba(255,255,255,0.25)',
-              }}
-            />
-          ))}
+          {/* 48-tick calibrated slide ruler */}
+          <div
+            role="tablist"
+            aria-label="Навигация по слайдам"
+            className="hidden items-end gap-[5px] sm:flex"
+          >
+            {Array.from({ length: RULER_TICKS }).map((_, idx) => {
+              const isSlideStop =
+                idx === 0 ||
+                idx === Math.round((RULER_TICKS - 1) * 0.25) ||
+                idx === Math.round((RULER_TICKS - 1) * 0.5) ||
+                idx === Math.round((RULER_TICKS - 1) * 0.75) ||
+                idx === RULER_TICKS - 1;
+              const isPassed = idx <= activeTickIndex;
+              const isCurrent = Math.abs(idx - activeTickIndex) <= 1;
+
+              if (isSlideStop) {
+                const targetIdx =
+                  idx === 0
+                    ? 0
+                    : idx === Math.round((RULER_TICKS - 1) * 0.25)
+                      ? 1
+                      : idx === Math.round((RULER_TICKS - 1) * 0.5)
+                        ? 2
+                        : idx === Math.round((RULER_TICKS - 1) * 0.75)
+                          ? 3
+                          : 4;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={targetIdx === slide}
+                    aria-label={SLIDES[targetIdx].label}
+                    onClick={() => goToSlide(targetIdx)}
+                    className="flex h-6 w-2.5 items-end justify-center pb-1"
+                  >
+                    <span
+                      className="block w-[1.5px] rounded-[1px] transition-colors duration-200"
+                      style={{
+                        height: targetIdx === slide ? 16 : 11,
+                        backgroundColor:
+                          targetIdx === slide
+                            ? '#D49A4A'
+                            : isPassed
+                              ? '#A39E93'
+                              : 'rgba(239,236,230,0.2)',
+                      }}
+                    />
+                  </button>
+                );
+              }
+
+              return (
+                <span
+                  key={idx}
+                  aria-hidden="true"
+                  className="mb-1 block w-[1px] rounded-[1px] transition-colors duration-200"
+                  style={{
+                    height: isCurrent ? 7 : 5,
+                    backgroundColor: isCurrent
+                      ? '#D49A4A'
+                      : isPassed
+                        ? 'rgba(239,236,230,0.3)'
+                        : 'rgba(239,236,230,0.1)',
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Mobile compact step buttons */}
+            <div className="flex items-center gap-1.5 sm:hidden">
+              {SLIDES.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-label={s.label}
+                  onClick={() => goToSlide(idx)}
+                  className="h-1.5 rounded-[1px] transition-all duration-200"
+                  style={{
+                    width: idx === slide ? 18 : 6,
+                    backgroundColor: idx === slide ? '#D49A4A' : 'rgba(239,236,230,0.24)',
+                  }}
+                />
+              ))}
+            </div>
+
+            {nextMeta ? (
+              <button
+                type="button"
+                onClick={() => stepSlide(1)}
+                className="pressable hidden items-center gap-1.5 text-[12.5px] text-[#A39E93] hover:text-[#EFECE6] sm:flex"
+              >
+                <span>{nextMeta.title}</span>
+                <ArrowDown size={12} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => goToSlide(0)}
+                className="pressable hidden text-[12.5px] text-[#A39E93] hover:text-[#EFECE6] sm:inline"
+              >
+                В начало
+              </button>
+            )}
+          </div>
         </div>
-        </div>
-      </div>
+      </footer>
     </div>
   );
 }

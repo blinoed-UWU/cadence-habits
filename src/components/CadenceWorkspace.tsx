@@ -155,10 +155,14 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
         <TodayView
           habits={store.state.habits}
           completions={store.state.completions}
+          moods={store.state.moods}
           freezes={store.state.freezes}
+          rank={rank}
+          todayFocusMinutes={todayFocusMinutes}
           selectedDate={store.selectedDate}
           todayIso={store.todayIso}
           isDark={store.isDark}
+          soundEnabled={store.soundEnabled}
           onSelectDate={(iso) => {
             playTap(store.soundEnabled);
             store.setSelectedDate(iso);
@@ -166,8 +170,11 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
           onToggleHabit={(habitId) => store.toggleHabit(habitId, store.selectedDate)}
           onStepHabit={(habitId, delta) => store.stepHabitValue(habitId, store.selectedDate, delta)}
           onToggleFreeze={store.toggleFreeze}
+          onSetMood={(level) => store.setMood(store.selectedDate, level)}
           onOpenDetail={setDetailHabitId}
           onNewHabit={openNewModal}
+          onCompleteFocusSession={store.logFocusSession}
+          onOpenFocusTab={() => handleChangeTab('focus')}
           onStartRoutine={(incomplete) => {
             playTap(store.soundEnabled);
             setRoutineQueue(incomplete);

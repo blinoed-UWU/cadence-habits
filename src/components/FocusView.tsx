@@ -11,9 +11,10 @@ import {
   WaveSine,
 } from '@phosphor-icons/react';
 import type { Habit } from '../types/habit';
-import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
+import { HABIT_COLORS } from '../lib/theme';
 import { playTap, playTimerDone } from '../lib/sound';
 import { AMBIENT_OPTIONS, setAmbientMode, stopAmbient, type AmbientMode } from '../lib/ambient';
+import { ChronometerDial } from './ChronometerDial';
 
 interface FocusViewProps {
   habits: Habit[];
@@ -40,7 +41,6 @@ function formatClock(totalSeconds: number): string {
 
 export function FocusView({
   habits,
-  isDark,
   soundEnabled,
   todayFocusMinutes,
   onCompleteSession,
@@ -84,11 +84,11 @@ export function FocusView({
       stopAmbient();
       playTimerDone(soundEnabled);
       if (isBreak) {
-        setCompletedMsg('Перерыв окончен — можно продолжать');
+        setCompletedMsg('Перерыв завершён — можно возвращаться к работе');
         setIsBreak(false);
       } else {
         onCompleteSession(selectedHabitId, durationMin);
-        setCompletedMsg(`Сессия ${durationMin} мин завершена`);
+        setCompletedMsg(`Сессия ${durationMin} мин записана`);
       }
     }
   }, [secondsLeft, running, isBreak, soundEnabled, onCompleteSession, selectedHabitId, durationMin]);
@@ -129,11 +129,8 @@ export function FocusView({
     }
     setRunning((r) => {
       const next = !r;
-      if (next && ambient !== 'off') {
-        setAmbientMode(ambient);
-      } else if (!next) {
-        stopAmbient();
-      }
+      if (next && ambient !== 'off') setAmbientMode(ambient);
+      else if (!next) stopAmbient();
       return next;
     });
   };
@@ -168,206 +165,180 @@ export function FocusView({
   const totalSeconds = durationMin * 60;
   const progress = Math.max(0, Math.min(1, 1 - secondsLeft / totalSeconds));
 
-  const ringSize = 220;
-  const strokeWidth = 10;
-  const radius = (ringSize - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - progress);
-
   return (
     <div className="view-enter space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Фокус</h1>
-          <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
-            Таймер для спокойной работы с автозачётом и фоновым звуком
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.02em] md:text-[32px]">
+            Фокус
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
+            Спокойный таймер с автозачётом времени в выбранную привычку
           </p>
         </div>
-        {todayFocusMinutes > 0 && (
-          <span className="tabular-nums rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[12.5px] font-semibold text-[var(--accent)]">
-            Сегодня: {todayFocusMinutes} мин
-          </span>
-        )}
+        <span className="font-mono rounded-[8px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[12px] text-[var(--text-secondary)]">
+          Сегодня {todayFocusMinutes} мин
+        </span>
       </div>
 
-      <section className="card flex flex-col items-center rounded-2xl px-5 py-7 sm:py-10">
-        {/* Presets */}
-        <div
-          className="inline-flex rounded-full bg-[var(--bg-subtle)] p-1"
-          role="tablist"
-          aria-label="Длительность"
-        >
-          {PRESET_MINUTES.map((min) => {
-            const active = durationMin === min;
-            return (
-              <button
-                key={min}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => selectPreset(min)}
-                className={`pressable tabular-nums rounded-full px-3.5 py-1.5 text-[13px] font-medium ${
-                  active
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-[var(--border)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {min} мин
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Countdown Ring */}
-        <div
-          className="relative my-8 flex items-center justify-center"
-          style={{ width: ringSize, height: ringSize }}
-        >
-          <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`}>
-            <circle
-              cx={ringSize / 2}
-              cy={ringSize / 2}
-              r={radius}
-              fill="none"
-              stroke="var(--ring-track)"
-              strokeWidth={strokeWidth}
-            />
-            <circle
-              cx={ringSize / 2}
-              cy={ringSize / 2}
-              r={radius}
-              fill="none"
-              stroke={accentColor}
-              strokeWidth={strokeWidth}
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
-              className="ring-progress"
-            />
-          </svg>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="tabular-nums text-[48px] font-semibold leading-none tracking-[-0.04em]">
-              {formatClock(secondsLeft)}
-            </span>
-            <span className="mt-2 max-w-[155px] truncate text-[13px] text-[var(--text-secondary)]">
-              {isBreak ? 'Перерыв' : selectedHabit ? selectedHabit.name : 'Без привязки'}
-            </span>
-          </div>
-        </div>
-
-        {/* Controls */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleReset}
-            aria-label="Сбросить"
-            className="pressable hover-bg flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        {/* Main Calibrated Chronometer Panel */}
+        <section className="card flex flex-col items-center rounded-[12px] px-6 py-8 sm:py-10">
+          {/* Duration Segmented Control */}
+          <div
+            className="inline-grid grid-cols-4 gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg-canvas)] p-1"
+            role="tablist"
+            aria-label="Длительность"
           >
-            <ArrowCounterClockwise size={19} />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleRun}
-            className="pressable flex h-12 min-w-[144px] items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold text-white"
-            style={{ backgroundColor: accentColor }}
-          >
-            {running ? (
-              <>
-                <Pause size={18} weight="fill" aria-hidden="true" />
-                Пауза
-              </>
-            ) : (
-              <>
-                <Play size={18} weight="fill" aria-hidden="true" />
-                {secondsLeft < totalSeconds && secondsLeft > 0 ? 'Дальше' : 'Начать'}
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleFinishNow}
-            aria-label="Засчитать сейчас"
-            title="Засчитать сейчас"
-            className="pressable hover-bg flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--success)]"
-          >
-            <Check size={20} weight="bold" />
-          </button>
-        </div>
-
-        {completedMsg && (
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            <p
-              role="status"
-              className="rounded-full bg-[var(--success-soft)] px-4 py-1.5 text-[13px] font-medium text-[var(--success)]"
-            >
-              {completedMsg}
-            </p>
-            {!isBreak && (
-              <button
-                type="button"
-                onClick={startBreak}
-                className="pressable flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
-              >
-                <Coffee size={14} weight="bold" aria-hidden="true" />
-                <span>Перерыв 5 мин</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Ambient Soundscape Selector */}
-        <div className="mt-7 w-full border-t border-[var(--border)] pt-5">
-          <p className="mb-2.5 text-center text-[12.5px] text-[var(--text-secondary)]">
-            Фоновый звук
-          </p>
-          <div className="flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label="Фоновый звук">
-            {AMBIENT_OPTIONS.map((opt) => {
-              const Icon = AMBIENT_ICONS[opt.id];
-              const active = ambient === opt.id;
+            {PRESET_MINUTES.map((min) => {
+              const active = durationMin === min && !isBreak;
               return (
                 <button
-                  key={opt.id}
+                  key={min}
                   type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => handleSelectAmbient(opt.id)}
-                  className={`pressable flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium ${
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectPreset(min)}
+                  className={`pressable font-mono h-8 rounded-[6px] px-3.5 text-[12px] ${
                     active
-                      ? 'bg-[var(--accent)] text-white'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover-bg'
+                      ? 'surface-active text-[var(--text-primary)]'
+                      : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon size={14} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
-                  <span>{opt.label}</span>
+                  {min} м
                 </button>
               );
             })}
           </div>
-        </div>
 
-        {/* Linked Habit */}
-        {activeHabits.length > 0 && (
-          <div className="mt-5 w-full border-t border-[var(--border)] pt-5">
-            <p className="mb-3 text-center text-[12.5px] text-[var(--text-secondary)]">
-              Привязать к привычке
+          <div className="my-8">
+            <ChronometerDial
+              size={256}
+              progress={progress}
+              displayText={formatClock(secondsLeft)}
+              caption={isBreak ? 'Перерыв' : selectedHabit ? selectedHabit.name : 'Без привязки'}
+              accentColor={accentColor}
+            />
+          </div>
+
+          {/* Primary Controls */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="Сбросить"
+              className="pressable hover-bg flex h-11 w-11 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+            >
+              <ArrowCounterClockwise size={17} />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleRun}
+              className="pressable flex h-11 min-w-[144px] items-center justify-center gap-2 rounded-[8px] bg-[var(--accent)] px-6 text-[14px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+            >
+              {running ? (
+                <>
+                  <Pause size={16} weight="fill" aria-hidden="true" />
+                  Пауза
+                </>
+              ) : (
+                <>
+                  <Play size={16} weight="fill" aria-hidden="true" />
+                  {secondsLeft < totalSeconds && secondsLeft > 0 ? 'Продолжить' : 'Начать'}
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFinishNow}
+              aria-label="Засчитать сейчас"
+              title="Засчитать сейчас"
+              className="pressable hover-bg flex h-11 w-11 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--success)]"
+            >
+              <Check size={17} weight="bold" />
+            </button>
+          </div>
+
+          {completedMsg && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <p
+                role="status"
+                className="rounded-[8px] border border-[var(--success)]/30 bg-[var(--success-soft)] px-3.5 py-1.5 text-[13px] text-[var(--success)]"
+              >
+                {completedMsg}
+              </p>
+              {!isBreak && (
+                <button
+                  type="button"
+                  onClick={startBreak}
+                  className="pressable hover-bg flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 text-[13px] text-[var(--text-primary)]"
+                >
+                  <Coffee size={14} aria-hidden="true" />
+                  <span>Перерыв 5 мин</span>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Right Settings Rail: Ambient + Linked Habit */}
+        <div className="space-y-4">
+          <section className="card rounded-[12px] p-4">
+            <h2 className="text-[14px] font-medium">Фоновый звук</h2>
+            <p className="mt-1 text-[12.5px] text-[var(--text-tertiary)]">
+              Генерируется на устройстве без загрузки файлов
             </p>
-            <div className="flex flex-wrap justify-center gap-1.5">
+            <div className="mt-3 space-y-1" role="radiogroup" aria-label="Фоновый звук">
+              {AMBIENT_OPTIONS.map((opt) => {
+                const Icon = AMBIENT_ICONS[opt.id];
+                const active = ambient === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => handleSelectAmbient(opt.id)}
+                    className={`pressable flex h-9 w-full items-center justify-between rounded-[8px] px-3 text-[13.5px] ${
+                      active
+                        ? 'surface-active border border-[var(--border-strong)] text-[var(--text-primary)]'
+                        : 'border border-transparent text-[var(--text-secondary)] hover-bg'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon
+                        size={15}
+                        className={active ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}
+                        aria-hidden="true"
+                      />
+                      <span>{opt.label}</span>
+                    </span>
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="card rounded-[12px] p-4">
+            <h2 className="text-[14px] font-medium">Привязать к привычке</h2>
+            <div className="mt-3 space-y-1">
               <button
                 type="button"
                 onClick={() => setSelectedHabitId(null)}
-                className={`pressable rounded-full px-3 py-1.5 text-[13px] font-medium ${
+                className={`pressable flex h-9 w-full items-center gap-2.5 rounded-[8px] px-3 text-[13.5px] ${
                   selectedHabitId === null
-                    ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    ? 'surface-active border border-[var(--border-strong)] text-[var(--text-primary)]'
+                    : 'border border-transparent text-[var(--text-secondary)] hover-bg'
                 }`}
               >
-                Без привязки
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-tertiary)]" />
+                <span className="truncate">Без привязки</span>
               </button>
+
               {activeHabits.map((h) => {
-                const Icon = HABIT_ICON_COMPONENTS[h.icon];
                 const color = HABIT_COLORS[h.color];
                 const active = selectedHabitId === h.id;
                 return (
@@ -375,25 +346,25 @@ export function FocusView({
                     key={h.id}
                     type="button"
                     onClick={() => setSelectedHabitId(h.id)}
-                    className="pressable flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium"
-                    style={
+                    className={`pressable flex h-9 w-full items-center gap-2.5 rounded-[8px] px-3 text-[13.5px] ${
                       active
-                        ? { backgroundColor: color.swatch, color: '#fff' }
-                        : {
-                            backgroundColor: 'var(--bg-subtle)',
-                            color: isDark ? color.darkInk : color.ink,
-                          }
-                    }
+                        ? 'surface-active border border-[var(--border-strong)] text-[var(--text-primary)]'
+                        : 'border border-transparent text-[var(--text-secondary)] hover-bg'
+                    }`}
                   >
-                    <Icon size={14} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
-                    <span>{h.name}</span>
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: color.swatch }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{h.name}</span>
                   </button>
                 );
               })}
             </div>
-          </div>
-        )}
-      </section>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

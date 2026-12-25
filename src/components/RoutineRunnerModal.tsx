@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle,
-  Play,
   Pause,
+  Play,
   ShieldCheck,
   SkipForward,
   Timer,
@@ -81,7 +81,7 @@ export function RoutineRunnerModal({
   const total = queue.length;
   const finished = index >= total;
   const current = finished ? null : queue[index];
-  const progressPct = total > 0 ? Math.min(100, Math.round((index / total) * 100)) : 100;
+  const progressRatio = total > 0 ? Math.min(1, index / total) : 1;
 
   const advance = (didComplete: boolean) => {
     setTimerActive(false);
@@ -120,47 +120,42 @@ export function RoutineRunnerModal({
       aria-label="Цепочка привычек"
     >
       <div className="backdrop-enter fixed inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="modal-enter card-elevated relative z-10 w-full max-w-[440px] overflow-hidden rounded-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
+      <div className="modal-enter card-elevated relative z-10 w-full max-w-[440px] overflow-hidden rounded-[16px]">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <div>
-            <p className="text-[12px] font-medium text-[var(--text-secondary)]">
-              {finished ? 'Цепочка завершена' : `Шаг ${index + 1} из ${total}`}
+            <p className="font-mono text-[11px] text-[var(--text-tertiary)]">
+              {finished ? 'Готово' : `Шаг ${index + 1} / ${total}`}
             </p>
-            <h2 className="text-[16.5px] font-semibold">Фокус-цепочка</h2>
+            <h2 className="text-[16px] font-medium">Фокус-цепочка</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
+            className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-secondary)]"
           >
-            <X size={18} weight="bold" />
+            <X size={16} />
           </button>
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-1 w-full bg-[var(--ring-track)]">
+        <div className="h-[3px] w-full bg-[var(--ring-track)]">
           <div
-            className="h-full bg-[var(--accent)] transition-[width] duration-300 ease-out"
-            style={{ width: `${finished ? 100 : progressPct}%` }}
+            className="h-full origin-left bg-[var(--accent)] transition-[transform] duration-300 ease-out"
+            style={{ transform: `scaleX(${finished ? 1 : progressRatio})` }}
           />
         </div>
 
-        {/* Body */}
         {finished ? (
           <div className="flex flex-col items-center px-6 py-10 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)]">
-              <CheckCircle size={32} weight="fill" />
-            </span>
-            <h3 className="mt-4 text-[21px] font-semibold tracking-[-0.02em]">Отличная работа</h3>
-            <p className="tabular-nums mt-1.5 text-[14.5px] text-[var(--text-secondary)]">
-              Закрыто привычек: {completedCount} из {total}
+            <CheckCircle size={40} weight="fill" className="text-[var(--success)]" />
+            <h3 className="mt-4 text-[20px] font-medium">Цепочка пройдена</h3>
+            <p className="font-mono mt-1.5 text-[13px] text-[var(--text-secondary)]">
+              Закрыто {completedCount} из {total}
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="pressable mt-6 h-11 min-w-[160px] rounded-full bg-[var(--accent)] px-6 text-[14.5px] font-semibold text-white"
+              className="pressable mt-6 h-10 min-w-[160px] rounded-[8px] bg-[var(--text-primary)] px-6 text-[14px] font-medium text-[var(--bg-canvas)]"
             >
               Готово
             </button>
@@ -177,38 +172,33 @@ export function RoutineRunnerModal({
               <div className="px-6 py-7">
                 <div className="flex flex-col items-center text-center">
                   <span
-                    className="flex h-16 w-16 items-center justify-center rounded-2xl"
+                    className="flex h-14 w-14 items-center justify-center rounded-[12px]"
                     style={{ backgroundColor: softBg, color: ink }}
                   >
-                    {current.kind === 'quit' ? (
-                      <ShieldCheck size={32} weight="duotone" />
-                    ) : (
-                      <Icon size={32} weight="duotone" />
-                    )}
+                    {current.kind === 'quit' ? <ShieldCheck size={28} /> : <Icon size={28} />}
                   </span>
 
-                  <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em]">
+                  <h3 className="mt-4 text-[22px] font-medium tracking-[-0.015em]">
                     {current.name}
                   </h3>
 
-                  <p className="mt-1.5 max-w-[300px] text-[14px] text-[var(--text-secondary)]">
+                  <p className="mt-1.5 max-w-[32ch] text-[14px] text-[var(--text-secondary)]">
                     {current.description
                       ? current.description
                       : current.kind === 'quit'
                         ? 'Подтвердите чистый день без срыва'
                         : current.kind === 'counter'
                           ? `Цель: ${target} ${current.unit || 'раз'}`
-                          : 'Сделайте короткий спокойный шаг сейчас'}
+                          : 'Короткий спокойный шаг прямо сейчас'}
                   </p>
 
-                  {/* Optional 2-min quick timer */}
                   <button
                     type="button"
                     onClick={toggleQuickTimer}
-                    className={`pressable mt-5 flex items-center gap-2 rounded-full border px-4 py-1.5 text-[13px] font-medium ${
+                    className={`pressable mt-5 flex h-9 items-center gap-2 rounded-[8px] border px-3.5 text-[13px] ${
                       timerActive
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                        ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
                     }`}
                   >
                     {timerActive ? (
@@ -216,16 +206,16 @@ export function RoutineRunnerModal({
                     ) : secondsLeft < QUICK_TIMER_SECONDS && secondsLeft > 0 ? (
                       <Play size={14} weight="fill" />
                     ) : (
-                      <Timer size={14} weight="bold" />
+                      <Timer size={14} />
                     )}
-                    <span className="tabular-nums">
+                    <span className="font-mono text-[12px]">
                       {timerActive
                         ? formatQuickTimer(secondsLeft)
                         : secondsLeft === 0
-                          ? '2 мин пройдено'
+                          ? '02:00 готово'
                           : secondsLeft < QUICK_TIMER_SECONDS
-                            ? `Пауза · ${formatQuickTimer(secondsLeft)}`
-                            : 'Быстрый старт 2:00'}
+                            ? `Пауза ${formatQuickTimer(secondsLeft)}`
+                            : 'Старт 02:00'}
                     </span>
                   </button>
                 </div>
@@ -234,19 +224,19 @@ export function RoutineRunnerModal({
                   <button
                     type="button"
                     onClick={handleSkip}
-                    className="pressable hover-bg flex h-12 items-center justify-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-5 text-[14px] font-medium text-[var(--text-secondary)]"
+                    className="pressable hover-bg flex h-11 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)] px-4 text-[13.5px] font-medium text-[var(--text-secondary)]"
                   >
-                    <SkipForward size={16} weight="bold" />
+                    <SkipForward size={15} />
                     Пропустить
                   </button>
                   <button
                     type="button"
                     onClick={handleDone}
-                    className="pressable flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full px-5 text-[14.5px] font-semibold text-white"
+                    className="pressable flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-5 text-[14px] font-medium text-[#10100F]"
                     style={{ backgroundColor: color.swatch }}
                   >
-                    <Check size={17} weight="bold" />
-                    {current.kind === 'quit' ? 'Чистый день →' : 'Выполнено →'}
+                    <Check size={16} weight="bold" />
+                    <span>{current.kind === 'quit' ? 'Чистый день' : 'Выполнено'}</span>
                   </button>
                 </div>
               </div>

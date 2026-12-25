@@ -38,6 +38,8 @@ function applyThemeClass(mode: ThemeMode): boolean {
   const isDark = mode === 'dark' || (mode === 'system' && prefersDark);
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('dark', isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#10100F' : '#F5F2EB');
   }
   return isDark;
 }

@@ -19,8 +19,8 @@ def render_icon(size: int, round_mask: bool = False) -> Image.Image:
 
     # Background shape (Apple squircle / circle for round Android icon)
     pad = 0 if round_mask else int(S * 0.0)
-    bg_color = (11, 12, 15, 255)  # #0B0C0F
-    card_color = (19, 22, 29, 255)  # #13161D
+    bg_color = (16, 16, 15, 255)  # #10100F warm obsidian
+    card_color = (23, 22, 20, 255)  # #171614
 
     if round_mask:
         draw.ellipse([pad, pad, S - pad, S - pad], fill=bg_color)
@@ -58,25 +58,25 @@ def render_icon(size: int, round_mask: bool = False) -> Image.Image:
             cap = width * 0.49
             draw.ellipse([ex - cap, ey - cap, ex + cap, ey + cap], fill=color)
 
-    # Outer track + Sapphire progress arc (#4C9AFF)
+    # Outer track + brushed brass progress arc (#D49A4A)
     outer_r = S * 0.30
     outer_w = S * 0.078
     draw.ellipse(
         [cx - outer_r, cy - outer_r, cx + outer_r, cy + outer_r],
-        outline=(255, 255, 255, 26),
+        outline=(239, 236, 230, 26),
         width=int(outer_w),
     )
-    draw_ring_arc(outer_r, outer_w, -90, 185, (76, 154, 255, 255))
+    draw_ring_arc(outer_r, outer_w, -90, 185, (212, 154, 74, 255))
 
-    # Inner track + Emerald progress arc (#34D399)
+    # Inner track + muted sage progress arc (#5EA87A)
     inner_r = S * 0.175
     inner_w = S * 0.072
     draw.ellipse(
         [cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r],
-        outline=(255, 255, 255, 20),
+        outline=(239, 236, 230, 20),
         width=int(inner_w),
     )
-    draw_ring_arc(inner_r, inner_w, -90, 145, (52, 211, 153, 255))
+    draw_ring_arc(inner_r, inner_w, -90, 145, (94, 168, 122, 255))
 
     return img.resize((size, size), Image.Resampling.LANCZOS)
 

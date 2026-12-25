@@ -33,37 +33,37 @@ export function UpdateBanner({
     <aside
       role="status"
       aria-live="polite"
-      className="view-enter mb-4 rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-surface)] p-3.5"
+      className="view-enter mb-4 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--bg-surface)] px-4 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--accent-soft)] text-[var(--accent)]"
             aria-hidden="true"
           >
             {needsInstallPermission ? (
-              <ShieldCheck size={19} weight="fill" />
+              <ShieldCheck size={16} weight="regular" />
             ) : (
-              <ArrowCircleDown size={20} weight="fill" />
+              <ArrowCircleDown size={16} weight="regular" />
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
-              Доступна Cadence {update.release.tagName}
+            <p className="truncate text-[14px] font-medium text-[var(--text-primary)]">
+              Доступна Cadence <span className="font-mono text-[12px]">{update.release.tagName}</span>
             </p>
             <p className="truncate text-[12px] text-[var(--text-secondary)]">
               {statusText ??
-                `${update.platformLabel}${update.asset.sizeLabel ? ` · ${update.asset.sizeLabel}` : ''}`}
+                `${update.platformLabel}${update.asset.sizeLabel ? ` / ${update.asset.sizeLabel}` : ''}`}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {needsInstallPermission ? (
             <button
               type="button"
               onClick={onRetryCachedInstall}
-              className="pressable h-8 rounded-full bg-[var(--success-fill)] px-3.5 text-[12.5px] font-semibold text-[#06140b]"
+              className="pressable h-8 rounded-[8px] bg-[var(--success-fill)] px-3.5 text-[13px] font-medium text-[#10100F]"
             >
               Установить
             </button>
@@ -72,12 +72,12 @@ export function UpdateBanner({
               type="button"
               disabled={downloading}
               onClick={onInstall}
-              className="pressable h-8 rounded-full bg-[var(--accent)] px-3.5 text-[12.5px] font-semibold text-white disabled:opacity-70"
+              className="pressable h-8 rounded-[8px] bg-[var(--accent)] px-3.5 text-[13px] font-medium text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
             >
               {downloading
                 ? progress && progress.percent >= 0
                   ? `${progress.percent}%`
-                  : 'Загрузка...'
+                  : 'Загрузка'
                 : canAutoInstall
                   ? 'Обновить'
                   : 'Скачать'}
@@ -88,20 +88,20 @@ export function UpdateBanner({
               type="button"
               onClick={onDismiss}
               aria-label="Скрыть уведомление"
-              className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-secondary)]"
+              className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-secondary)]"
             >
-              <X size={15} weight="bold" />
+              <X size={16} />
             </button>
           )}
         </div>
       </div>
 
       {downloading && (
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+        <div className="mt-3 h-1 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
           <div
-            className="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
+            className="h-full rounded-[2px] bg-[var(--accent)] transition-[transform] duration-150 ease-out origin-left"
             style={{
-              width: `${progress && progress.percent >= 0 ? Math.max(4, progress.percent) : 30}%`,
+              transform: `scaleX(${Math.max(0.04, Math.min(1, (progress && progress.percent >= 0 ? progress.percent : 30) / 100))})`,
             }}
           />
         </div>

@@ -1,4 +1,4 @@
-import { Check, Fire, Minus, Plus, ShieldCheck } from '@phosphor-icons/react';
+import { Check, Minus, Plus, ShieldCheck } from '@phosphor-icons/react';
 import type { CompletionMap, FreezeMap, Habit } from '../types/habit';
 import {
   getCurrentStreak,
@@ -8,7 +8,7 @@ import {
   isHabitCompletedOnDate,
 } from '../lib/analytics';
 import { formatScheduleLabelRu } from '../lib/dates';
-import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
+import { HABIT_COLORS } from '../lib/theme';
 
 interface HabitRowProps {
   habit: Habit;
@@ -33,7 +33,6 @@ export function HabitRow({
   onStep,
   onOpenDetail,
 }: HabitRowProps) {
-  const Icon = HABIT_ICON_COMPONENTS[habit.icon];
   const color = HABIT_COLORS[habit.color];
   const target = getHabitTarget(habit);
   const value = getHabitValue(completions, habit.id, selectedDate);
@@ -41,17 +40,15 @@ export function HabitRow({
   const ratio = getHabitProgressRatio(habit, completions, selectedDate);
   const streak = getCurrentStreak(habit, completions, todayIso, 365, freezes);
   const counterStep = target >= 20 ? 5 : 1;
-
   const accentInk = isDark ? color.darkInk : color.ink;
-  const softBg = isDark ? color.darkSoftBg : color.softBg;
 
   return (
-    <article
-      className={`card flex min-h-[68px] items-center gap-3 rounded-2xl px-3.5 py-3 transition-colors ${
-        completed ? 'opacity-75' : ''
+    <div
+      className={`group flex min-h-[60px] items-center gap-3 px-3 py-2 transition-colors hover:bg-[var(--bg-hover)] sm:px-4 ${
+        completed ? 'opacity-70' : ''
       }`}
     >
-      {/* Large thumb-friendly check button (44x44+ target) */}
+      {/* 44x44 accessible hit area around a crisp 28x28 mechanical checkbox */}
       <button
         type="button"
         onClick={() => onToggle(habit.id)}
@@ -61,100 +58,113 @@ export function HabitRow({
             ? `Снять отметку с «${habit.name}»`
             : `Отметить «${habit.name}» выполненной`
         }
-        className="check-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-        style={{
-          backgroundColor: completed ? color.swatch : 'transparent',
-          border: completed ? `2px solid ${color.swatch}` : '2px solid var(--border-strong)',
-        }}
+        className="check-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px]"
       >
-        {completed ? (
-          habit.kind === 'quit' ? (
-            <ShieldCheck key="quit-done" size={20} weight="fill" className="check-bounce text-white" />
-          ) : (
-            <Check key="done" size={19} weight="bold" className="check-bounce text-white" />
-          )
-        ) : habit.kind === 'quit' ? (
-          <ShieldCheck size={19} weight="duotone" style={{ color: accentInk }} />
-        ) : habit.kind === 'counter' && value > 0 ? (
-          <span className="tabular-nums text-[11px] font-semibold" style={{ color: accentInk }}>
-            {Math.round(ratio * 100)}%
-          </span>
-        ) : null}
+        <span
+          className="flex h-7 w-7 items-center justify-center rounded-[8px] border transition-colors"
+          style={{
+            backgroundColor: completed ? color.swatch : 'transparent',
+            borderColor: completed
+              ? color.swatch
+              : habit.kind === 'quit'
+                ? color.swatch
+                : 'var(--border-strong)',
+          }}
+        >
+          {completed ? (
+            habit.kind === 'quit' ? (
+              <ShieldCheck key="quit-done" size={16} weight="fill" className="check-enter text-[#10100F]" />
+            ) : (
+              <Check key="done" size={15} weight="bold" className="check-enter text-[#10100F]" />
+            )
+          ) : habit.kind === 'quit' ? (
+            <ShieldCheck size={15} weight="regular" style={{ color: accentInk }} />
+          ) : null}
+        </span>
       </button>
 
-      {/* Center info — opens detail sheet */}
+      {/* Main row content — opens detail sheet */}
       <button
         type="button"
         onClick={() => onOpenDetail(habit.id)}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        className="flex min-w-0 flex-1 flex-col items-start text-left"
       >
-        <span
-          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:flex"
-          style={{ backgroundColor: softBg, color: accentInk }}
-          aria-hidden="true"
-        >
-          <Icon size={18} />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <p
-            className={`truncate text-[15.5px] font-medium leading-snug ${
+        <div className="flex w-full min-w-0 items-center gap-2">
+          <span
+            className="h-1.5 w-1.5 shrink-0 rounded-full"
+            style={{ backgroundColor: color.swatch }}
+            aria-hidden="true"
+          />
+          <span
+            className={`truncate text-[14.5px] font-medium leading-snug ${
               completed ? 'text-[var(--text-secondary)] line-through' : 'text-[var(--text-primary)]'
             }`}
           >
             {habit.name}
-          </p>
-          <p className="mt-0.5 truncate text-[12.5px] text-[var(--text-secondary)]">
-            {habit.kind === 'counter' ? (
-              <span className="tabular-nums">
-                {value} / {target} {habit.unit || 'раз'}
+          </span>
+        </div>
+
+        <div className="mt-1 flex w-full min-w-0 items-center gap-2.5 pl-3.5 text-[12px] text-[var(--text-tertiary)]">
+          {habit.kind === 'counter' ? (
+            <>
+              <span className="font-mono shrink-0 text-[11.5px] text-[var(--text-secondary)]">
+                {value}/{target} {habit.unit || 'раз'}
               </span>
-            ) : habit.kind === 'quit' ? (
-              <span className="inline-flex items-center gap-1">
-                <span style={{ color: completed ? '#30D158' : accentInk }}>
-                  {completed ? 'Чистый день' : 'Отказ'}
-                </span>
-                <span>· {formatScheduleLabelRu(habit.scheduleDays)}</span>
+              <span className="h-1 w-20 max-w-[100px] overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
+                <span
+                  className="block h-full origin-left rounded-[2px] transition-[transform] duration-200 ease-out"
+                  style={{
+                    transform: `scaleX(${ratio})`,
+                    backgroundColor: color.swatch,
+                  }}
+                />
               </span>
-            ) : (
-              <span>{formatScheduleLabelRu(habit.scheduleDays)}</span>
-            )}
-          </p>
+            </>
+          ) : habit.kind === 'quit' ? (
+            <span className="truncate">
+              <span style={{ color: completed ? 'var(--success)' : accentInk }}>
+                {completed ? 'Чистый день' : 'Отказ'}
+              </span>
+              <span> / {formatScheduleLabelRu(habit.scheduleDays)}</span>
+            </span>
+          ) : (
+            <span className="truncate">{formatScheduleLabelRu(habit.scheduleDays)}</span>
+          )}
         </div>
       </button>
 
-      {/* Right: streak or counter stepper */}
-      <div className="flex shrink-0 items-center gap-2.5">
+      {/* Right column: counter stepper or quiet aligned mono streak */}
+      <div className="flex shrink-0 items-center gap-2">
         {habit.kind === 'counter' ? (
-          <div className="flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] p-0.5">
+          <div className="flex items-center rounded-[8px] border border-[var(--border)] bg-[var(--bg-canvas)]">
             <button
               type="button"
               onClick={() => onStep(habit.id, -counterStep)}
               disabled={value <= 0}
               aria-label={`Уменьшить «${habit.name}»`}
-              className="pressable flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-primary)] disabled:opacity-30"
+              className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-l-[7px] text-[var(--text-secondary)] disabled:opacity-30"
             >
-              <Minus size={14} weight="bold" />
+              <Minus size={13} weight="bold" />
             </button>
+            <span className="h-4 w-px bg-[var(--border)]" aria-hidden="true" />
             <button
               type="button"
               onClick={() => onStep(habit.id, counterStep)}
               aria-label={`Увеличить «${habit.name}»`}
-              className="pressable flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--border)]"
+              className="pressable hover-bg flex h-8 w-8 items-center justify-center rounded-r-[7px] text-[var(--text-primary)]"
             >
-              <Plus size={14} weight="bold" />
+              <Plus size={13} weight="bold" />
             </button>
           </div>
         ) : streak > 0 ? (
           <span
-            className="tabular-nums flex items-center gap-1 text-[13px] font-medium text-[var(--text-secondary)]"
+            className="font-mono min-w-[48px] text-right text-[11.5px] text-[var(--text-secondary)]"
             title="Текущая серия"
           >
-            <Fire size={14} weight="fill" className="text-[#F59E0B]" aria-hidden="true" />
-            {streak}
+            {streak} дн.
           </span>
         ) : null}
       </div>
-    </article>
+    </div>
   );
 }

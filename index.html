@@ -3,26 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#09090B" />
+    <meta name="theme-color" content="#10100F" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cadence" />
     <meta
       name="description"
-      content="Cadence — спокойный и точный трекер привычек в тёмной эстетике Apple. Android APK, Windows, Linux и интерактивная веб-версия."
+      content="Cadence — точный трекер привычек без лишнего шума. Локальное хранение, таймер фокуса с фоновым звуком, режим отказа и сборки для Android, Windows и Linux."
     />
-    <title>Cadence — спокойный трекер привычек</title>
+    <title>Cadence — трекер привычек</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0C0F'/%3E%3Ccircle cx='16' cy='16' r='10.5' fill='none' stroke='%234C9AFF' stroke-width='3' stroke-linecap='round' stroke-dasharray='50 18' transform='rotate(-90 16 16)'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%2334D399' stroke-width='2.8' stroke-linecap='round' stroke-dasharray='28 12' transform='rotate(-90 16 16)'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310100F'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23D49A4A' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='46 18' transform='rotate(-90 16 16)'/%3E%3Ccircle cx='16' cy='16' r='5.6' fill='none' stroke='%235EA87A' stroke-width='2.4' stroke-linecap='round' stroke-dasharray='26 10' transform='rotate(-90 16 16)'/%3E%3C/svg%3E"
     />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;500&family=Onest:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -33,11 +33,10 @@
             mode === 'dark' ||
             (mode === 'system' &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (isDark) {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#10100F' : '#F5F2EB');
         } catch (e) {
           document.documentElement.classList.add('dark');
         }
