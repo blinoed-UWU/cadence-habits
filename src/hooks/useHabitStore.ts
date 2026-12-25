@@ -48,8 +48,8 @@ function draftToHabit(draft: HabitDraft, todayIso: string): Habit {
     name: draft.name.trim(),
     description: draft.description.trim(),
     kind: draft.kind,
-    target: draft.kind === 'boolean' ? 1 : Math.max(1, Math.round(draft.target)),
-    unit: draft.kind === 'boolean' ? '' : draft.unit.trim(),
+    target: draft.kind === 'counter' ? Math.max(1, Math.round(draft.target)) : 1,
+    unit: draft.kind === 'counter' ? draft.unit.trim() : '',
     color: draft.color,
     icon: draft.icon,
     timeOfDay: draft.timeOfDay,
@@ -146,13 +146,14 @@ export function useHabitStore() {
         completions[h.id] = {};
       }
       setState({
-        version: 3,
+        version: 4,
         onboarded: true,
         habits: created,
         completions,
         notes: {},
         moods: {},
         freezes: {},
+        focusMinutesByDate: {},
       });
       setSelectedDate(todayIso);
       if (created.length > 0) {
@@ -188,9 +189,12 @@ export function useHabitStore() {
           const nextSummary = getDaySummary(prev.habits, nextCompletions, isoDate);
           if (nextSummary.percentage >= 100 && prevSummary.percentage < 100) {
             playCelebration(soundEnabled);
-            showToast('Все привычки на день закрыты');
+            showToast(habit.kind === 'quit' ? 'Чистый день засчитан! Все цели закрыты' : 'Все привычки на день закрыты');
           } else {
             playComplete(soundEnabled);
+            if (habit.kind === 'quit') {
+              showToast('Чистый день засчитан!');
+            }
           }
         } else {
           playTap(soundEnabled);
@@ -277,22 +281,33 @@ export function useHabitStore() {
 
   const logFocusSession = useCallback(
     (habitId: string | null, minutes: number) => {
-      if (!habitId) {
-        playCelebration(soundEnabled);
-        showToast(`Фокус (${minutes} мин) завершён`);
-        return;
-      }
-
+      const safeMinutes = Math.max(1, Math.round(minutes));
       setState((prev) => {
+        const nextFocusMinutes = {
+          ...(prev.focusMinutesByDate ?? {}),
+          [todayIso]: (prev.focusMinutesByDate?.[todayIso] ?? 0) + safeMinutes,
+        };
+
+        if (!habitId) {
+          playCelebration(soundEnabled);
+          showToast(`Фокус (${safeMinutes} мин) завершён`);
+          return { ...prev, focusMinutesByDate: nextFocusMinutes };
+        }
+
         const habit = prev.habits.find((h) => h.id === habitId);
-        if (!habit) return prev;
+        if (!habit) {
+          playCelebration(soundEnabled);
+          showToast(`Фокус (${safeMinutes} мин) завершён`);
+          return { ...prev, focusMinutesByDate: nextFocusMinutes };
+        }
+
         const target = getHabitTarget(habit);
         const currentValue = prev.completions[habitId]?.[todayIso] ?? 0;
         let nextValue = currentValue;
-        if (habit.kind === 'boolean') {
+        if (habit.kind === 'boolean' || habit.kind === 'quit') {
           nextValue = 1;
         } else if (habit.unit.toLowerCase().includes('мин')) {
-          nextValue = Math.min(999, currentValue + minutes);
+          nextValue = Math.min(999, currentValue + safeMinutes);
         } else {
           nextValue = Math.min(999, Math.max(target, currentValue + 1));
         }
@@ -300,11 +315,12 @@ export function useHabitStore() {
         const habitCompletions = { ...(prev.completions[habitId] ?? {}) };
         habitCompletions[todayIso] = nextValue;
         playCelebration(soundEnabled);
-        showToast(`+${minutes} мин в «${habit.name}»`);
+        showToast(`+${safeMinutes} мин в «${habit.name}»`);
 
         return {
           ...prev,
           completions: { ...prev.completions, [habitId]: habitCompletions },
+          focusMinutesByDate: nextFocusMinutes,
         };
       });
     },
@@ -365,8 +381,8 @@ export function useHabitStore() {
                 name: draft.name.trim(),
                 description: draft.description.trim(),
                 kind: draft.kind,
-                target: draft.kind === 'boolean' ? 1 : Math.max(1, Math.round(draft.target)),
-                unit: draft.kind === 'boolean' ? '' : draft.unit.trim(),
+                target: draft.kind === 'counter' ? Math.max(1, Math.round(draft.target)) : 1,
+                unit: draft.kind === 'counter' ? draft.unit.trim() : '',
                 color: draft.color,
                 icon: draft.icon,
                 timeOfDay: draft.timeOfDay,

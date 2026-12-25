@@ -1,4 +1,4 @@
-import { Check, Fire, Minus, Plus } from '@phosphor-icons/react';
+import { Check, Fire, Minus, Plus, ShieldCheck } from '@phosphor-icons/react';
 import type { CompletionMap, FreezeMap, Habit } from '../types/habit';
 import {
   getCurrentStreak,
@@ -68,7 +68,13 @@ export function HabitRow({
         }}
       >
         {completed ? (
-          <Check key="done" size={19} weight="bold" className="check-bounce text-white" />
+          habit.kind === 'quit' ? (
+            <ShieldCheck key="quit-done" size={20} weight="fill" className="check-bounce text-white" />
+          ) : (
+            <Check key="done" size={19} weight="bold" className="check-bounce text-white" />
+          )
+        ) : habit.kind === 'quit' ? (
+          <ShieldCheck size={19} weight="duotone" style={{ color: accentInk }} />
         ) : habit.kind === 'counter' && value > 0 ? (
           <span className="tabular-nums text-[11px] font-semibold" style={{ color: accentInk }}>
             {Math.round(ratio * 100)}%
@@ -102,6 +108,13 @@ export function HabitRow({
             {habit.kind === 'counter' ? (
               <span className="tabular-nums">
                 {value} / {target} {habit.unit || 'раз'}
+              </span>
+            ) : habit.kind === 'quit' ? (
+              <span className="inline-flex items-center gap-1">
+                <span style={{ color: completed ? '#30D158' : accentInk }}>
+                  {completed ? 'Чистый день' : 'Отказ'}
+                </span>
+                <span>· {formatScheduleLabelRu(habit.scheduleDays)}</span>
               </span>
             ) : (
               <span>{formatScheduleLabelRu(habit.scheduleDays)}</span>

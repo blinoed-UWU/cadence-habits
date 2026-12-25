@@ -1,17 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowCounterClockwise, Check, Pause, Play } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  Check,
+  CloudRain,
+  Coffee,
+  Pause,
+  Planet,
+  Play,
+  SpeakerSlash,
+  WaveSine,
+} from '@phosphor-icons/react';
 import type { Habit } from '../types/habit';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
 import { playTap, playTimerDone } from '../lib/sound';
+import { AMBIENT_OPTIONS, setAmbientMode, stopAmbient, type AmbientMode } from '../lib/ambient';
 
 interface FocusViewProps {
   habits: Habit[];
   isDark: boolean;
   soundEnabled: boolean;
+  todayFocusMinutes: number;
   onCompleteSession: (habitId: string | null, minutes: number) => void;
 }
 
 const PRESET_MINUTES = [5, 15, 25, 45];
+const AMBIENT_ICONS = {
+  off: SpeakerSlash,
+  rain: CloudRain,
+  white: WaveSine,
+  drone: Planet,
+};
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -24,6 +42,7 @@ export function FocusView({
   habits,
   isDark,
   soundEnabled,
+  todayFocusMinutes,
   onCompleteSession,
 }: FocusViewProps) {
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
@@ -33,8 +52,16 @@ export function FocusView({
   const [durationMin, setDurationMin] = useState<number>(25);
   const [secondsLeft, setSecondsLeft] = useState<number>(25 * 60);
   const [running, setRunning] = useState<boolean>(false);
+  const [isBreak, setIsBreak] = useState<boolean>(false);
   const [completedMsg, setCompletedMsg] = useState<string | null>(null);
+  const [ambient, setAmbient] = useState<AmbientMode>('off');
   const finishedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      stopAmbient();
+    };
+  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -54,19 +81,43 @@ export function FocusView({
     if (secondsLeft === 0 && running && !finishedRef.current) {
       finishedRef.current = true;
       setRunning(false);
+      stopAmbient();
       playTimerDone(soundEnabled);
-      onCompleteSession(selectedHabitId, durationMin);
-      setCompletedMsg(`Сессия ${durationMin} мин завершена`);
+      if (isBreak) {
+        setCompletedMsg('Перерыв окончен — можно продолжать');
+        setIsBreak(false);
+      } else {
+        onCompleteSession(selectedHabitId, durationMin);
+        setCompletedMsg(`Сессия ${durationMin} мин завершена`);
+      }
     }
-  }, [secondsLeft, running, soundEnabled, onCompleteSession, selectedHabitId, durationMin]);
+  }, [secondsLeft, running, isBreak, soundEnabled, onCompleteSession, selectedHabitId, durationMin]);
+
+  const handleSelectAmbient = (mode: AmbientMode) => {
+    playTap(soundEnabled);
+    setAmbient(mode);
+    setAmbientMode(mode);
+  };
 
   const selectPreset = (min: number) => {
     playTap(soundEnabled);
     setRunning(false);
+    setIsBreak(false);
     finishedRef.current = false;
     setCompletedMsg(null);
     setDurationMin(min);
     setSecondsLeft(min * 60);
+  };
+
+  const startBreak = () => {
+    playTap(soundEnabled);
+    finishedRef.current = false;
+    setCompletedMsg(null);
+    setIsBreak(true);
+    setDurationMin(5);
+    setSecondsLeft(5 * 60);
+    setRunning(true);
+    if (ambient !== 'off') setAmbientMode(ambient);
   };
 
   const toggleRun = () => {
@@ -76,12 +127,22 @@ export function FocusView({
       finishedRef.current = false;
       setSecondsLeft(durationMin * 60);
     }
-    setRunning((r) => !r);
+    setRunning((r) => {
+      const next = !r;
+      if (next && ambient !== 'off') {
+        setAmbientMode(ambient);
+      } else if (!next) {
+        stopAmbient();
+      }
+      return next;
+    });
   };
 
   const handleReset = () => {
     playTap(soundEnabled);
     setRunning(false);
+    setIsBreak(false);
+    stopAmbient();
     finishedRef.current = false;
     setCompletedMsg(null);
     setSecondsLeft(durationMin * 60);
@@ -90,9 +151,15 @@ export function FocusView({
   const handleFinishNow = () => {
     const elapsedMin = Math.max(1, Math.round((durationMin * 60 - secondsLeft) / 60) || durationMin);
     setRunning(false);
+    stopAmbient();
     finishedRef.current = true;
-    onCompleteSession(selectedHabitId, elapsedMin);
-    setCompletedMsg(`Засчитано ${elapsedMin} мин`);
+    if (!isBreak) {
+      onCompleteSession(selectedHabitId, elapsedMin);
+      setCompletedMsg(`Засчитано ${elapsedMin} мин`);
+    } else {
+      setCompletedMsg('Перерыв завершён');
+      setIsBreak(false);
+    }
     setSecondsLeft(durationMin * 60);
   };
 
@@ -109,11 +176,18 @@ export function FocusView({
 
   return (
     <div className="view-enter space-y-5">
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Фокус</h1>
-        <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
-          Таймер для спокойной работы с автозачётом в привычку
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.025em] md:text-[30px]">Фокус</h1>
+          <p className="mt-0.5 text-[14px] text-[var(--text-secondary)]">
+            Таймер для спокойной работы с автозачётом и фоновым звуком
+          </p>
+        </div>
+        {todayFocusMinutes > 0 && (
+          <span className="tabular-nums rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[12.5px] font-semibold text-[var(--accent)]">
+            Сегодня: {todayFocusMinutes} мин
+          </span>
+        )}
       </div>
 
       <section className="card flex flex-col items-center rounded-2xl px-5 py-7 sm:py-10">
@@ -177,7 +251,7 @@ export function FocusView({
               {formatClock(secondsLeft)}
             </span>
             <span className="mt-2 max-w-[155px] truncate text-[13px] text-[var(--text-secondary)]">
-              {selectedHabit ? selectedHabit.name : 'Без привязки'}
+              {isBreak ? 'Перерыв' : selectedHabit ? selectedHabit.name : 'Без привязки'}
             </span>
           </div>
         </div>
@@ -224,17 +298,59 @@ export function FocusView({
         </div>
 
         {completedMsg && (
-          <p
-            role="status"
-            className="mt-5 rounded-full bg-[var(--success-soft)] px-4 py-1.5 text-[13px] font-medium text-[var(--success)]"
-          >
-            {completedMsg}
-          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            <p
+              role="status"
+              className="rounded-full bg-[var(--success-soft)] px-4 py-1.5 text-[13px] font-medium text-[var(--success)]"
+            >
+              {completedMsg}
+            </p>
+            {!isBreak && (
+              <button
+                type="button"
+                onClick={startBreak}
+                className="pressable flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--text-primary)]"
+              >
+                <Coffee size={14} weight="bold" aria-hidden="true" />
+                <span>Перерыв 5 мин</span>
+              </button>
+            )}
+          </div>
         )}
+
+        {/* Ambient Soundscape Selector */}
+        <div className="mt-7 w-full border-t border-[var(--border)] pt-5">
+          <p className="mb-2.5 text-center text-[12.5px] text-[var(--text-secondary)]">
+            Фоновый звук
+          </p>
+          <div className="flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label="Фоновый звук">
+            {AMBIENT_OPTIONS.map((opt) => {
+              const Icon = AMBIENT_ICONS[opt.id];
+              const active = ambient === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleSelectAmbient(opt.id)}
+                  className={`pressable flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium ${
+                    active
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover-bg'
+                  }`}
+                >
+                  <Icon size={14} weight={active ? 'fill' : 'regular'} aria-hidden="true" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Linked Habit */}
         {activeHabits.length > 0 && (
-          <div className="mt-8 w-full border-t border-[var(--border)] pt-5">
+          <div className="mt-5 w-full border-t border-[var(--border)] pt-5">
             <p className="mb-3 text-center text-[12.5px] text-[var(--text-secondary)]">
               Привязать к привычке
             </p>

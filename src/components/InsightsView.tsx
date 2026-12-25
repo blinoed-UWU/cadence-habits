@@ -9,11 +9,15 @@ import {
   SmileyMeh,
   SmileySad,
   SmileyWink,
+  Sparkle,
   Target,
+  TrendDown,
+  TrendUp,
   Trophy,
 } from '@phosphor-icons/react';
 import type {
   CompletionMap,
+  FocusMinutesMap,
   FreezeMap,
   Habit,
   HeatmapCell,
@@ -30,7 +34,9 @@ import {
   getHeatmapData,
   getMilestones,
   getMoodInsights,
+  getRhythmRank,
   getTotalCheckinsAllHabits,
+  getWeeklyReview,
 } from '../lib/analytics';
 import { formatMonthShortRu, formatShortDayRu, formatStreakRu } from '../lib/dates';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
@@ -40,6 +46,7 @@ interface InsightsViewProps {
   completions: CompletionMap;
   moods: MoodMap;
   freezes: FreezeMap;
+  focusMinutesByDate: FocusMinutesMap;
   selectedDate: string;
   todayIso: string;
   isDark: boolean;
@@ -85,6 +92,7 @@ export function InsightsView({
   completions,
   moods,
   freezes,
+  focusMinutesByDate,
   selectedDate,
   todayIso,
   isDark,
@@ -98,6 +106,8 @@ export function InsightsView({
   const avg30 = getAverageRate(habits, completions, todayIso, 30);
   const bestStreak = getBestActiveStreak(habits, completions, todayIso, freezes);
   const totalCheckins = getTotalCheckinsAllHabits(habits, completions);
+  const rank = getRhythmRank(habits, completions, focusMinutesByDate, todayIso);
+  const weekly = getWeeklyReview(habits, completions, focusMinutesByDate, todayIso);
   const heatmap = getHeatmapData(habits, completions, todayIso, 16, freezes);
   const momentum = getDailyMomentum(habits, completions, todayIso, 14, freezes);
   const moodInsights = getMoodInsights(habits, completions, moods, todayIso, 30);
@@ -136,6 +146,95 @@ export function InsightsView({
             </p>
           </div>
         ))}
+      </div>
+
+      {/* Rank XP & Weekly Review */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className="card rounded-2xl p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[12px] text-[var(--text-secondary)]">Уровень ритма</p>
+              <h2 className="mt-0.5 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em]">
+                <span>Ур. {rank.level} · {rank.title}</span>
+              </h2>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Sparkle size={18} weight="fill" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="mt-4">
+            <div className="flex items-baseline justify-between text-[12.5px]">
+              <span className="tabular-nums font-semibold text-[var(--text-primary)]">{rank.xp} XP</span>
+              <span className="tabular-nums text-[var(--text-secondary)]">
+                {rank.nextLevelXp !== null ? `Ещё ${rank.remainingXp} XP` : 'Максимум'}
+              </span>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+              <div
+                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
+                style={{ width: `${Math.round(rank.progress * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[11.5px] text-[var(--text-tertiary)]">
+            <span className="tabular-nums">Отметок: {rank.completedCheckins}</span>
+            <span className="tabular-nums">Идеальных: {rank.perfectDays}</span>
+            <span className="tabular-nums">Фокус: {rank.focusMinutesTotal} мин</span>
+          </div>
+        </section>
+
+        <section className="card rounded-2xl p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[12px] text-[var(--text-secondary)]">Итоги недели</p>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <h2 className="tabular-nums text-[22px] font-semibold tracking-[-0.025em]">
+                  {weekly.currentRate}%
+                </h2>
+                {weekly.deltaRate !== null && (
+                  <span
+                    className={`tabular-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${
+                      weekly.deltaRate > 0
+                        ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                        : weekly.deltaRate < 0
+                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {weekly.deltaRate > 0 ? (
+                      <TrendUp size={11} weight="bold" aria-hidden="true" />
+                    ) : weekly.deltaRate < 0 ? (
+                      <TrendDown size={11} weight="bold" aria-hidden="true" />
+                    ) : null}
+                    {weekly.deltaRate > 0 ? `+${weekly.deltaRate}%` : `${weekly.deltaRate}%`}
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="tabular-nums rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
+              {weekly.completedCount}/{weekly.scheduledCount}
+            </span>
+          </div>
+
+          <div className="mt-3.5 space-y-1.5 text-[12.5px] text-[var(--text-secondary)]">
+            <p className="tabular-nums">
+              Фокус за 7 дней:{' '}
+              <span className="font-semibold text-[var(--text-primary)]">
+                {weekly.focusMinutes} мин
+              </span>
+            </p>
+            <p className="truncate">
+              Лучшая привычка:{' '}
+              <span className="font-semibold text-[var(--text-primary)]">
+                {weekly.topHabit
+                  ? `${weekly.topHabit.name} (${weekly.topHabit.completedCount})`
+                  : 'пока нет данных'}
+              </span>
+            </p>
+          </div>
+        </section>
       </div>
 
       {/* Daily Mood Check-in */}

@@ -7,13 +7,14 @@ import {
   Plus,
   Timer,
 } from '@phosphor-icons/react';
-import type { DaySummary, ViewTab } from '../types/habit';
+import type { DaySummary, RhythmRank, ViewTab } from '../types/habit';
 import { APP_VERSION } from '../lib/releases';
 
 interface AppShellProps {
   activeTab: ViewTab;
   onChangeTab: (tab: ViewTab) => void;
   summary: DaySummary;
+  rank: RhythmRank;
   onNewHabit: () => void;
   onBackToShowcase?: () => void;
   children: ReactNode;
@@ -30,6 +31,7 @@ export function AppShell({
   activeTab,
   onChangeTab,
   summary,
+  rank,
   onNewHabit,
   onBackToShowcase,
   children,
@@ -113,6 +115,22 @@ export function AppShell({
             <p className="tabular-nums text-[12px] text-[var(--text-secondary)]">
               {summary.completedCount} из {summary.scheduledCount} сегодня
             </p>
+          </div>
+        </div>
+
+        {/* Compact Rank & XP Bar */}
+        <div className="mt-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5">
+          <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+            <span className="truncate font-semibold text-[var(--text-primary)]">
+              Ур. {rank.level} · {rank.title}
+            </span>
+            <span className="tabular-nums text-[var(--text-tertiary)]">{rank.xp} XP</span>
+          </div>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+            <div
+              className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
+              style={{ width: `${Math.round(rank.progress * 100)}%` }}
+            />
           </div>
         </div>
 

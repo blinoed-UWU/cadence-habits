@@ -1,7 +1,7 @@
 export const REPO_SLUG = 'blinoed-UWU/cadence-habits';
 export const RELEASES_PAGE_URL = `https://github.com/${REPO_SLUG}/releases/latest`;
 export const GITHUB_REPO_URL = `https://github.com/${REPO_SLUG}`;
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '4.0.0';
 
 export interface ReleaseAssetInfo {
   name: string;

@@ -16,6 +16,8 @@ import {
   getLongestStreak,
   getMoodInsights,
   getRemainingFreezesThisWeek,
+  getRhythmRank,
+  getWeeklyReview,
   isHabitCompletedOnDate,
 } from '../analytics';
 import { createEmptyState, validateImportedState } from '../storage';
@@ -168,27 +170,92 @@ describe('analytics', () => {
     expect(matrix[15][6].isoDate > '2026-12-24').toBe(true);
     expect(matrix[15][6].level).toBe(0);
   });
+
+  it('handles quit habits as single clean-day target', () => {
+    const quit = makeHabit({ id: 'nosugar', kind: 'quit', target: 5 });
+    expect(getHabitProgressRatio(quit, { nosugar: { '2026-12-24': 1 } }, '2026-12-24')).toBe(1);
+    expect(isHabitCompletedOnDate(quit, { nosugar: { '2026-12-24': 1 } }, '2026-12-24')).toBe(true);
+    expect(isHabitCompletedOnDate(quit, {}, '2026-12-24')).toBe(false);
+  });
+
+  it('computes RhythmRank XP and tier transitions', () => {
+    const h = makeHabit({ id: 'h1' });
+    const completions: CompletionMap = {
+      h1: {
+        '2026-12-20': 1,
+        '2026-12-21': 1,
+        '2026-12-22': 1,
+        '2026-12-23': 1,
+        '2026-12-24': 1,
+      },
+    };
+    // 5 checkins * 15 + 5 perfect days * 10 + 45 focus min = 75 + 50 + 45 = 170 XP -> level 2 (Импульс)
+    const rank = getRhythmRank([h], completions, { '2026-12-24': 45 }, '2026-12-24');
+    expect(rank.xp).toBe(170);
+    expect(rank.level).toBe(2);
+    expect(rank.title).toBe('Импульс');
+    expect(rank.focusMinutesTotal).toBe(45);
+    expect(rank.remainingXp).toBe(230);
+  });
+
+  it('computes WeeklyReview delta, focus minutes and top habit', () => {
+    const h1 = makeHabit({ id: 'h1', name: 'Бег' });
+    const h2 = makeHabit({ id: 'h2', name: 'Чтение' });
+    const completions: CompletionMap = {
+      h1: {
+        '2026-12-16': 1,
+        '2026-12-21': 1,
+        '2026-12-22': 1,
+        '2026-12-23': 1,
+        '2026-12-24': 1,
+      },
+      h2: {
+        '2026-12-24': 1,
+      },
+    };
+    const review = getWeeklyReview([h1, h2], completions, { '2026-12-23': 25, '2026-12-24': 15 }, '2026-12-24');
+    expect(review.completedCount).toBe(5);
+    expect(review.scheduledCount).toBe(14);
+    expect(review.currentRate).toBe(36);
+    expect(review.previousRate).toBe(7);
+    expect(review.deltaRate).toBe(29);
+    expect(review.focusMinutes).toBe(40);
+    expect(review.topHabit?.id).toBe('h1');
+    expect(review.topHabit?.completedCount).toBe(4);
+  });
 });
 
 describe('storage validation', () => {
-  it('starts empty with onboarded=false and accepts v1/v2/v3 backups', () => {
+  it('starts empty with onboarded=false and accepts v1/v2/v3/v4 backups with quit & focusMinutesByDate', () => {
     const empty = createEmptyState(false);
-    expect(empty.version).toBe(3);
+    expect(empty.version).toBe(4);
     expect(empty.onboarded).toBe(false);
     expect(empty.habits).toEqual([]);
+    expect(empty.focusMinutesByDate).toEqual({});
 
     const h = makeHabit({ id: 'h1', name: 'Вода' });
+    const q = makeHabit({ id: 'q1', name: 'Без сахара', kind: 'quit', target: 1 });
     const v1 = validateImportedState({
       version: 1,
-      habits: [h],
+      habits: [h, q],
       completions: { h1: { '2026-12-24': 1 } },
       notes: {},
     });
     expect(v1).not.toBeNull();
-    expect(v1?.version).toBe(3);
+    expect(v1?.version).toBe(4);
     expect(v1?.onboarded).toBe(true);
     expect(v1?.moods).toEqual({});
     expect(v1?.freezes).toEqual({});
+    expect(v1?.focusMinutesByDate).toEqual({});
+    expect(v1?.habits[1].kind).toBe('quit');
+
+    const v4 = validateImportedState({
+      version: 4,
+      habits: [h],
+      completions: {},
+      focusMinutesByDate: { '2026-12-24': 50, bad: 10, '2026-12-23': -5 },
+    });
+    expect(v4?.focusMinutesByDate).toEqual({ '2026-12-24': 50 });
 
     expect(validateImportedState(null)).toBeNull();
     expect(validateImportedState({ habits: 'bad' })).toBeNull();

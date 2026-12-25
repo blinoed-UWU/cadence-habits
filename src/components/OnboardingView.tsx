@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Plus } from '@phosphor-icons/react';
+import { Check, Plus, ShieldCheck } from '@phosphor-icons/react';
 import type { HabitDraft } from '../types/habit';
 import { HABIT_COLORS, HABIT_ICON_COMPONENTS } from '../lib/theme';
 
@@ -108,6 +108,28 @@ const SUGGESTIONS: HabitDraft[] = [
     timeOfDay: 'evening',
     scheduleDays: [0, 1, 2, 3, 4, 5, 6],
   },
+  {
+    name: 'Без сахара',
+    description: 'Без сладкого',
+    kind: 'quit',
+    target: 1,
+    unit: '',
+    color: 'emerald',
+    icon: 'Leaf',
+    timeOfDay: 'anytime',
+    scheduleDays: [0, 1, 2, 3, 4, 5, 6],
+  },
+  {
+    name: 'Без думскроллинга',
+    description: 'Без ленты перед сном',
+    kind: 'quit',
+    target: 1,
+    unit: '',
+    color: 'indigo',
+    icon: 'MoonStars',
+    timeOfDay: 'evening',
+    scheduleDays: [0, 1, 2, 3, 4, 5, 6],
+  },
 ];
 
 export function OnboardingView({ onComplete, onAddCustom }: OnboardingViewProps) {
@@ -189,14 +211,24 @@ export function OnboardingView({ onComplete, onAddCustom }: OnboardingViewProps)
                   }}
                   aria-hidden="true"
                 >
-                  {isSelected ? <Check size={17} weight="bold" /> : <Icon size={18} />}
+                  {isSelected ? (
+                    <Check size={17} weight="bold" />
+                  ) : item.kind === 'quit' ? (
+                    <ShieldCheck size={18} weight="duotone" />
+                  ) : (
+                    <Icon size={18} />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-[14.5px] font-medium text-[var(--text-primary)]">
                     {item.name}
                   </span>
                   <span className="block truncate text-[12px] text-[var(--text-secondary)]">
-                    {item.kind === 'counter' ? `${item.target} ${item.unit}` : item.description}
+                    {item.kind === 'counter'
+                      ? `${item.target} ${item.unit}`
+                      : item.kind === 'quit'
+                        ? `Отказ · ${item.description}`
+                        : item.description}
                   </span>
                 </div>
               </button>

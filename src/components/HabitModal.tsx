@@ -89,8 +89,8 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
       name: trimmed,
       description: description.trim(),
       kind,
-      target: kind === 'boolean' ? 1 : Math.min(999, Math.round(target)),
-      unit: kind === 'boolean' ? '' : unit.trim() || 'раз',
+      target: kind === 'counter' ? Math.min(999, Math.round(target)) : 1,
+      unit: kind === 'counter' ? unit.trim() || 'раз' : '',
       color,
       icon,
       timeOfDay,
@@ -164,11 +164,12 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
 
           <div>
             <span className="mb-1 block text-[13px] font-medium">Формат</span>
-            <div className="grid grid-cols-2 rounded-xl bg-[var(--bg-subtle)] p-1">
+            <div className="grid grid-cols-3 rounded-xl bg-[var(--bg-subtle)] p-1">
               {(
                 [
                   { id: 'boolean', label: 'Да / нет' },
                   { id: 'counter', label: 'Счётчик' },
+                  { id: 'quit', label: 'Отказ' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -183,6 +184,11 @@ export function HabitModal({ open, editingHabit, onClose, onSubmit }: HabitModal
                 </button>
               ))}
             </div>
+            {kind === 'quit' && (
+              <p className="mt-2 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-[12.5px] text-[var(--text-secondary)]">
+                Отмечайте каждый чистый день без срыва — серия растёт как щит.
+              </p>
+            )}
             {kind === 'counter' && (
               <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                 <input

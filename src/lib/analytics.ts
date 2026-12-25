@@ -2,12 +2,15 @@ import type {
   CompletionMap,
   DailyMomentumPoint,
   DaySummary,
+  FocusMinutesMap,
   FreezeMap,
   Habit,
   HeatmapCell,
   Milestone,
   MoodInsights,
   MoodMap,
+  RhythmRank,
+  WeeklyReview,
 } from '../types/habit';
 import {
   addDays,
@@ -45,7 +48,7 @@ export function getHabitValue(completions: CompletionMap, habitId: string, isoDa
 }
 
 export function getHabitTarget(habit: Habit): number {
-  if (habit.kind === 'boolean') return 1;
+  if (habit.kind === 'boolean' || habit.kind === 'quit') return 1;
   return Math.max(1, Math.round(habit.target));
 }
 
@@ -484,4 +487,142 @@ export function getMilestones(
       icon: 'Lightning',
     },
   ];
+}
+
+const RANK_TIERS: { level: number; title: string; minXp: number }[] = [
+  { level: 1, title: 'Искра', minXp: 0 },
+  { level: 2, title: 'Импульс', minXp: 150 },
+  { level: 3, title: 'Ритм', minXp: 400 },
+  { level: 4, title: 'Поток', minXp: 850 },
+  { level: 5, title: 'Мастер', minXp: 1500 },
+  { level: 6, title: 'Абсолют', minXp: 2600 },
+];
+
+export function getRhythmRank(
+  habits: Habit[],
+  completions: CompletionMap,
+  focusMinutesByDate: FocusMinutesMap | undefined,
+  referenceIso: string
+): RhythmRank {
+  const active = getActiveHabits(habits);
+  const completedCheckins = getTotalCheckinsAllHabits(habits, completions);
+  const perfectDays = getLastNDays(referenceIso, 90).filter((iso) => {
+    const s = getDaySummary(active, completions, iso);
+    return s.scheduledCount > 0 && s.completedCount === s.scheduledCount;
+  }).length;
+  const focusMinutesTotal = Object.values(focusMinutesByDate ?? {}).reduce(
+    (sum, min) => sum + (typeof min === 'number' && Number.isFinite(min) && min > 0 ? Math.round(min) : 0),
+    0
+  );
+
+  const xp = completedCheckins * 15 + perfectDays * 10 + focusMinutesTotal;
+
+  let currentTier = RANK_TIERS[0];
+  let nextTier: (typeof RANK_TIERS)[number] | null = null;
+
+  for (let i = 0; i < RANK_TIERS.length; i += 1) {
+    if (xp >= RANK_TIERS[i].minXp) {
+      currentTier = RANK_TIERS[i];
+      nextTier = RANK_TIERS[i + 1] ?? null;
+    } else {
+      break;
+    }
+  }
+
+  const progress = nextTier
+    ? Math.max(0, Math.min(1, (xp - currentTier.minXp) / (nextTier.minXp - currentTier.minXp)))
+    : 1;
+
+  return {
+    level: currentTier.level,
+    title: currentTier.title,
+    xp,
+    currentLevelXp: currentTier.minXp,
+    nextLevelXp: nextTier ? nextTier.minXp : null,
+    progress,
+    remainingXp: nextTier ? Math.max(0, nextTier.minXp - xp) : 0,
+    completedCheckins,
+    perfectDays,
+    focusMinutesTotal,
+  };
+}
+
+export function getWeeklyReview(
+  habits: Habit[],
+  completions: CompletionMap,
+  focusMinutesByDate: FocusMinutesMap | undefined,
+  referenceIso: string
+): WeeklyReview {
+  const active = getActiveHabits(habits);
+  const currentDays = getLastNDays(referenceIso, 7);
+  const prevDays = getLastNDays(addDays(referenceIso, -7), 7);
+
+  let scheduledCount = 0;
+  let completedCount = 0;
+  let focusMinutes = 0;
+
+  for (const iso of currentDays) {
+    focusMinutes += focusMinutesByDate?.[iso] ?? 0;
+    for (const habit of active) {
+      if (!isScheduledOnDate(habit, iso)) continue;
+      scheduledCount += 1;
+      if (isHabitCompletedOnDate(habit, completions, iso)) {
+        completedCount += 1;
+      }
+    }
+  }
+
+  let prevScheduled = 0;
+  let prevCompleted = 0;
+  for (const iso of prevDays) {
+    for (const habit of active) {
+      if (!isScheduledOnDate(habit, iso)) continue;
+      prevScheduled += 1;
+      if (isHabitCompletedOnDate(habit, completions, iso)) {
+        prevCompleted += 1;
+      }
+    }
+  }
+
+  const currentRate = scheduledCount > 0 ? Math.round((completedCount / scheduledCount) * 100) : 0;
+  const previousRate = prevScheduled > 0 ? Math.round((prevCompleted / prevScheduled) * 100) : null;
+  const deltaRate = previousRate !== null ? currentRate - previousRate : null;
+
+  let topHabit: WeeklyReview['topHabit'] = null;
+  for (const habit of active) {
+    let hSched = 0;
+    let hDone = 0;
+    for (const iso of currentDays) {
+      if (!isScheduledOnDate(habit, iso)) continue;
+      hSched += 1;
+      if (isHabitCompletedOnDate(habit, completions, iso)) hDone += 1;
+    }
+    if (hDone === 0) continue;
+    const rate = hSched > 0 ? Math.round((hDone / hSched) * 100) : 0;
+    if (
+      !topHabit ||
+      hDone > topHabit.completedCount ||
+      (hDone === topHabit.completedCount && rate > topHabit.rate)
+    ) {
+      topHabit = {
+        id: habit.id,
+        name: habit.name,
+        completedCount: hDone,
+        rate,
+        color: habit.color,
+        icon: habit.icon,
+        kind: habit.kind,
+      };
+    }
+  }
+
+  return {
+    currentRate,
+    previousRate,
+    deltaRate,
+    completedCount,
+    scheduledCount,
+    focusMinutes: Math.round(focusMinutes),
+    topHabit,
+  };
 }

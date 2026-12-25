@@ -1,6 +1,7 @@
 import type {
   AppState,
   CompletionMap,
+  FocusMinutesMap,
   FreezeMap,
   Habit,
   HabitColor,
@@ -24,13 +25,14 @@ const VALID_TIMES = new Set<TimeOfDay>(['morning', 'afternoon', 'evening', 'anyt
 
 export function createEmptyState(onboarded = false): AppState {
   return {
-    version: 3,
+    version: 4,
     onboarded,
     habits: [],
     completions: {},
     notes: {},
     moods: {},
     freezes: {},
+    focusMinutesByDate: {},
   };
 }
 
@@ -39,7 +41,7 @@ function isValidHabit(value: unknown): value is Habit {
   const h = value as Record<string, unknown>;
   if (typeof h.id !== 'string' || !h.id.trim()) return false;
   if (typeof h.name !== 'string' || !h.name.trim()) return false;
-  if (h.kind !== 'boolean' && h.kind !== 'counter') return false;
+  if (h.kind !== 'boolean' && h.kind !== 'counter' && h.kind !== 'quit') return false;
   if (typeof h.target !== 'number' || !Number.isFinite(h.target) || h.target < 1) return false;
   if (typeof h.color !== 'string' || !VALID_COLORS.has(h.color as HabitColor)) return false;
   if (typeof h.icon !== 'string' || !VALID_ICONS.has(h.icon as HabitIconName)) return false;
@@ -71,7 +73,10 @@ export function validateImportedState(raw: unknown): AppState | null {
       name: item.name.trim().slice(0, 80),
       description: typeof item.description === 'string' ? item.description.trim().slice(0, 220) : '',
       kind: item.kind,
-      target: item.kind === 'boolean' ? 1 : Math.min(999, Math.max(1, Math.round(item.target))),
+      target:
+        item.kind === 'boolean' || item.kind === 'quit'
+          ? 1
+          : Math.min(999, Math.max(1, Math.round(item.target))),
       unit: typeof item.unit === 'string' ? item.unit.trim().slice(0, 24) : '',
       color: item.color,
       icon: item.icon,
@@ -134,14 +139,24 @@ export function validateImportedState(raw: unknown): AppState | null {
     }
   }
 
+  const focusMinutesByDate: FocusMinutesMap = {};
+  if (obj.focusMinutesByDate && typeof obj.focusMinutesByDate === 'object') {
+    for (const [iso, val] of Object.entries(obj.focusMinutesByDate as Record<string, unknown>)) {
+      if (isValidISODate(iso) && typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        focusMinutesByDate[iso] = Math.min(1440, Math.round(val));
+      }
+    }
+  }
+
   return {
-    version: 3,
+    version: 4,
     onboarded: Boolean(obj.onboarded) || habits.length > 0,
     habits,
     completions,
     notes,
     moods,
     freezes,
+    focusMinutesByDate,
   };
 }
 

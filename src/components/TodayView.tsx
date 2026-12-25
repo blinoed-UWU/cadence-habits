@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CaretDown, CaretLeft, CaretRight, Plus, Snowflake } from '@phosphor-icons/react';
+import { CaretDown, CaretLeft, CaretRight, Play, Plus, Snowflake } from '@phosphor-icons/react';
 import type { CompletionMap, FreezeMap, Habit, TimeOfDay } from '../types/habit';
 import {
   addDays,
@@ -12,6 +12,7 @@ import {
   getDaySummary,
   getRemainingFreezesThisWeek,
   isDayFrozen,
+  isHabitCompletedOnDate,
   isScheduledOnDate,
 } from '../lib/analytics';
 import { HabitRow } from './HabitRow';
@@ -31,6 +32,7 @@ interface TodayViewProps {
   onToggleFreeze: (iso: string) => void;
   onOpenDetail: (habitId: string) => void;
   onNewHabit: () => void;
+  onStartRoutine?: (incompleteHabits: Habit[]) => void;
 }
 
 const FILTER_LABELS: Record<FilterValue, string> = {
@@ -54,6 +56,7 @@ export function TodayView({
   onToggleFreeze,
   onOpenDetail,
   onNewHabit,
+  onStartRoutine,
 }: TodayViewProps) {
   const [filter, setFilter] = useState<FilterValue>('all');
   const [showUnscheduled, setShowUnscheduled] = useState(false);
@@ -85,6 +88,11 @@ export function TodayView({
     if (filter === 'all') return scheduled;
     return scheduled.filter((h) => h.timeOfDay === filter);
   }, [scheduled, filter]);
+
+  const incompleteScheduled = useMemo(
+    () => scheduled.filter((h) => !isHabitCompletedOnDate(h, completions, selectedDate)),
+    [scheduled, completions, selectedDate]
+  );
 
   const heading = isToday
     ? 'Сегодня'
@@ -221,28 +229,41 @@ export function TodayView({
         </button>
       </div>
 
-      {/* Filters (only shown when habits span multiple times of day) */}
-      {timeGroups.length > 1 && (
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Время суток">
-          {(['all', ...timeGroups] as FilterValue[]).map((value) => {
-            const active = filter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(value)}
-                className={`pressable rounded-full px-3 py-1 text-[12.5px] font-medium ${
-                  active
-                    ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                }`}
-              >
-                {FILTER_LABELS[value]}
-              </button>
-            );
-          })}
+      {/* Filters + Routine Runner CTA */}
+      {(timeGroups.length > 1 || (onStartRoutine && incompleteScheduled.length >= 2 && !isFuture)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Время суток">
+            {timeGroups.length > 1 &&
+              (['all', ...timeGroups] as FilterValue[]).map((value) => {
+                const active = filter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilter(value)}
+                    className={`pressable rounded-full px-3 py-1 text-[12.5px] font-medium ${
+                      active
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {FILTER_LABELS[value]}
+                  </button>
+                );
+              })}
+          </div>
+          {onStartRoutine && incompleteScheduled.length >= 2 && !isFuture && (
+            <button
+              type="button"
+              onClick={() => onStartRoutine(incompleteScheduled)}
+              className="pressable flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 text-[12.5px] font-semibold text-[var(--accent)]"
+            >
+              <Play size={12} weight="fill" aria-hidden="true" />
+              <span>Запустить цепочку ({incompleteScheduled.length})</span>
+            </button>
+          )}
         </div>
       )}
 

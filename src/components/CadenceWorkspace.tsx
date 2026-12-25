@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Habit, HabitDraft, ViewTab } from '../types/habit';
 import { addDays } from '../lib/dates';
-import { getDaySummary } from '../lib/analytics';
+import { getDaySummary, getRhythmRank } from '../lib/analytics';
 import { playTap } from '../lib/sound';
 import { useHabitStore } from '../hooks/useHabitStore';
 import { useAppUpdater } from '../hooks/useAppUpdater';
@@ -15,6 +15,7 @@ import { InsightsView } from './InsightsView';
 import { ManageHabitsView } from './ManageHabitsView';
 import { HabitDetailSheet } from './HabitDetailSheet';
 import { HabitModal } from './HabitModal';
+import { RoutineRunnerModal } from './RoutineRunnerModal';
 import { Toast } from './Toast';
 
 interface CadenceWorkspaceProps {
@@ -28,8 +29,16 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
+  const [routineQueue, setRoutineQueue] = useState<Habit[] | null>(null);
 
   const summary = getDaySummary(store.state.habits, store.state.completions, store.selectedDate);
+  const rank = getRhythmRank(
+    store.state.habits,
+    store.state.completions,
+    store.state.focusMinutesByDate,
+    store.todayIso
+  );
+  const todayFocusMinutes = store.state.focusMinutesByDate?.[store.todayIso] ?? 0;
   const detailHabit = detailHabitId
     ? (store.state.habits.find((h) => h.id === detailHabitId) ?? null)
     : null;
@@ -85,9 +94,10 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
   );
 
   const handleEscape = useCallback(() => {
-    if (modalOpen) closeModal();
+    if (routineQueue) setRoutineQueue(null);
+    else if (modalOpen) closeModal();
     else if (detailHabitId) setDetailHabitId(null);
-  }, [modalOpen, detailHabitId, closeModal]);
+  }, [routineQueue, modalOpen, detailHabitId, closeModal]);
 
   useKeyboardShortcuts({
     onNewHabit: openNewModal,
@@ -96,14 +106,17 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
     onJumpToday: handleJumpToday,
     onToggleTheme: store.toggleTheme,
     onEscape: handleEscape,
-    disabled: modalOpen || !store.state.onboarded,
+    disabled: modalOpen || Boolean(routineQueue) || !store.state.onboarded,
   });
 
   if (!store.state.onboarded) {
     return (
       <>
         <OnboardingView
-          onComplete={store.completeOnboarding}
+          onComplete={(drafts) => {
+            store.completeOnboarding(drafts);
+            setActiveTab('today');
+          }}
           onAddCustom={openNewModal}
         />
         <HabitModal
@@ -121,6 +134,7 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
       activeTab={activeTab}
       onChangeTab={handleChangeTab}
       summary={summary}
+      rank={rank}
       onNewHabit={openNewModal}
       onBackToShowcase={onBackToShowcase}
     >
@@ -154,6 +168,10 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
           onToggleFreeze={store.toggleFreeze}
           onOpenDetail={setDetailHabitId}
           onNewHabit={openNewModal}
+          onStartRoutine={(incomplete) => {
+            playTap(store.soundEnabled);
+            setRoutineQueue(incomplete);
+          }}
         />
       )}
 
@@ -162,6 +180,7 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
           habits={store.state.habits}
           isDark={store.isDark}
           soundEnabled={store.soundEnabled}
+          todayFocusMinutes={todayFocusMinutes}
           onCompleteSession={store.logFocusSession}
         />
       )}
@@ -172,6 +191,7 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
           completions={store.state.completions}
           moods={store.state.moods}
           freezes={store.state.freezes}
+          focusMinutesByDate={store.state.focusMinutesByDate}
           selectedDate={store.selectedDate}
           todayIso={store.todayIso}
           isDark={store.isDark}
@@ -218,6 +238,15 @@ export function CadenceWorkspace({ onBackToShowcase }: CadenceWorkspaceProps) {
         editingHabit={editingHabit}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
+      />
+
+      <RoutineRunnerModal
+        open={Boolean(routineQueue)}
+        habits={routineQueue ?? []}
+        isDark={store.isDark}
+        soundEnabled={store.soundEnabled}
+        onCompleteHabit={(habitId) => store.toggleHabit(habitId, store.selectedDate)}
+        onClose={() => setRoutineQueue(null)}
       />
 
       <Toast toast={store.toast} onDismiss={store.dismissToast} />

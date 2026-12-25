@@ -1,4 +1,4 @@
-export type HabitKind = 'boolean' | 'counter';
+export type HabitKind = 'boolean' | 'counter' | 'quit';
 
 export type HabitColor = 'blue' | 'emerald' | 'amber' | 'rose' | 'indigo' | 'teal';
 
@@ -50,15 +50,17 @@ export type CompletionMap = Record<string, Record<string, number>>;
 export type NotesMap = Record<string, Record<string, string>>;
 export type MoodMap = Record<string, MoodLevel>;
 export type FreezeMap = Record<string, boolean>;
+export type FocusMinutesMap = Record<string, number>;
 
 export interface AppState {
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   onboarded: boolean;
   habits: Habit[];
   completions: CompletionMap;
   notes: NotesMap;
   moods: MoodMap;
   freezes: FreezeMap;
+  focusMinutesByDate: FocusMinutesMap;
 }
 
 export interface DaySummary {
@@ -103,6 +105,37 @@ export interface Milestone {
   unlocked: boolean;
   progress: number;
   icon: 'Fire' | 'CalendarCheck' | 'Trophy' | 'Target' | 'Medal' | 'Lightning';
+}
+
+export interface RhythmRank {
+  level: number;
+  title: string;
+  xp: number;
+  currentLevelXp: number;
+  nextLevelXp: number | null;
+  progress: number;
+  remainingXp: number;
+  completedCheckins: number;
+  perfectDays: number;
+  focusMinutesTotal: number;
+}
+
+export interface WeeklyReview {
+  currentRate: number;
+  previousRate: number | null;
+  deltaRate: number | null;
+  completedCount: number;
+  scheduledCount: number;
+  focusMinutes: number;
+  topHabit: {
+    id: string;
+    name: string;
+    completedCount: number;
+    rate: number;
+    color: HabitColor;
+    icon: HabitIconName;
+    kind: HabitKind;
+  } | null;
 }
 
 export interface HabitDraft {
